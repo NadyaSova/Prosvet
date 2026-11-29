@@ -1,6 +1,6 @@
 // Новый босс (docs/phase2-plan.md §5.1): название, конечный или бесконечный, ветка, необязательная заметка.
-// Из шаблона (src/data/boss-templates.ts) вид и ветка готовы, а название подставлено — у интервью и тестового
-// вписывается только компания. Сооружение или место выбирает игра (logic/bosses.ts, chooseLandmark и chooseGarden).
+// Из шаблона (src/data/boss-templates.ts) вид и ветка готовы, а название подставлено — у интервью, тестового
+// и мероприятия вписывается только компания или мероприятие. Сооружение или место выбирает игра (logic/bosses.ts, chooseLandmark и chooseGarden).
 
 import { useState } from 'preact/hooks';
 import { BALANCE } from '../config/balance';
@@ -32,7 +32,7 @@ export function BossFormScreen({ template, onCreate }: Props) {
   const ready = title.trim() !== '' && kind !== null && branch !== null;
 
   const titleLabel = template?.company?.label ?? (template?.id === 'scouting-own' ? 'Какая тема' : 'Что за босс');
-  const titlePlaceholder = template?.company ? 'Например: Ромашка' : template ? '' : 'Например: интервью в «Ромашке»';
+  const titlePlaceholder = template?.company ? (template.company.placeholder ?? 'Например: Ромашка') : template ? '' : 'Например: интервью в «Ромашке»';
 
   return (
     <main class="screen form-screen">

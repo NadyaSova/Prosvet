@@ -129,6 +129,9 @@ describe('шаблоны боссов', () => {
     expect(bossFromTemplate(interview, { title: ' Ромашка ' }).title).toBe('Интервью в компании «Ромашка»');
     expect(bossFromTemplate(interview, { title: '«Ромашка»' }).title).toBe('Интервью в компании «Ромашка»');
     expect(bossFromTemplate(interview, { title: '  ' }).title).toBe('');
+    expect(bossFromTemplate(findBossTemplate('prep-event')!, { title: 'DevConf' })).toMatchObject({
+      title: 'Подготовка к «DevConf»', kind: 'finite', branch: 'prep',
+    });
   });
 
   it('разовый шаблон ведёт к боссу в работе или побеждённому; отпущенный — нет', () => {
