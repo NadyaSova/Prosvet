@@ -3,7 +3,7 @@
 // кто откроет приложение; работает только с адреса, указанного в настройках проекта.
 // Пустая строка — Drive не настроен, кнопки Drive в настройках не показываются.
 
-export const GOOGLE_CLIENT_ID: string = '';
+export const GOOGLE_CLIENT_ID: string = '759362885277-8mtsl6ifgb3ag35i38nca63et1ncdtjg.apps.googleusercontent.com';
 
 /** Доступ только к файлам, которые создало само приложение. */
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
