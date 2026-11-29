@@ -1,25 +1,33 @@
-// Божья коровка на доске заданий. Сидит внизу доски слева; от нажатия перелетает на край одной из записок,
-// а с записки — обратно вниз доски. Нажатие на неё не открывает записку: она лежит поверх и гасит нажатие.
+// Божья коровка на доске заданий. Сначала сидит внизу доски слева; от нажатия перелетает на одну из записок — на верхний край или на саму бумагу,
+// а с записки — обратно вниз доски, в случайное место между левым краем и кнопками. Нажатие на неё не открывает записку: она лежит поверх и гасит нажатие.
 // Место считается по настоящим размерам доски и записок, поэтому коровка не съезжает при смене заданий.
 
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 
-/** Где сидит: внизу доски (hx — сдвиг от левого края) или на верхнем крае записки (fx — доля её ширины). */
-type Spot = { kind: 'bottom'; hx: number } | { kind: 'note'; index: number; fx: number };
+/** Где сидит: внизу доски, на верхнем крае записки или на самой записке (fy задано).
+    fx и fy — доли ширины и высоты: свободной полосы внизу или записки. */
+type Spot = { kind: 'bottom'; fx: number } | { kind: 'note'; index: number; fx: number; fy?: number };
 
 const FLIGHT_MS = 900;
+// Свободная полоса внизу доски: от левого края до круглых кнопок справа (две по 38 точек и отступы).
+const BOTTOM_LEFT = 24;
+const BOTTOM_RIGHT_GAP = 140;
 const random = (min: number, max: number) => min + Math.random() * (max - min);
 
 function pointOf(plank: HTMLElement, spot: Spot): { x: number; y: number } | null {
-  if (spot.kind === 'bottom') return { x: 24 + spot.hx, y: plank.clientHeight - 30 };
+  if (spot.kind === 'bottom') {
+    const span = Math.max(0, plank.clientWidth - BOTTOM_LEFT - BOTTOM_RIGHT_GAP);
+    return { x: BOTTOM_LEFT + span * spot.fx, y: plank.clientHeight - 30 };
+  }
   const note = plank.querySelectorAll<HTMLElement>('.task')[spot.index];
   if (!note) return null;
-  return { x: note.offsetLeft + note.offsetWidth * spot.fx, y: note.offsetTop - 7 };
+  const y = spot.fy === undefined ? note.offsetTop - 7 : note.offsetTop + note.offsetHeight * spot.fy;
+  return { x: note.offsetLeft + note.offsetWidth * spot.fx, y };
 }
 
 export function Ladybug({ plankRef, notes }: { plankRef: RefObject<HTMLElement | null>; notes: string }) {
-  const [spot, setSpot] = useState<Spot>({ kind: 'bottom', hx: 0 });
+  const [spot, setSpot] = useState<Spot>({ kind: 'bottom', fx: 0 });
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [angle, setAngle] = useState(-20);
   const [flying, setFlying] = useState(false);
@@ -29,7 +37,7 @@ export function Ladybug({ plankRef, notes }: { plankRef: RefObject<HTMLElement |
     const plank = plankRef.current;
     if (!plank) return;
     const update = () => {
-      const p = pointOf(plank, spot) ?? pointOf(plank, { kind: 'bottom', hx: 0 })!;
+      const p = pointOf(plank, spot) ?? pointOf(plank, { kind: 'bottom', fx: 0 })!;
       setPos((old) => (old && Math.abs(old.x - p.x) < 0.5 && Math.abs(old.y - p.y) < 0.5 ? old : p));
     };
     update();
@@ -46,8 +54,10 @@ export function Ladybug({ plankRef, notes }: { plankRef: RefObject<HTMLElement |
     const count = plank.querySelectorAll('.task').length;
     const next: Spot =
       spot.kind === 'bottom' && count > 0
-        ? { kind: 'note', index: Math.floor(Math.random() * count), fx: random(0.6, 0.9) }
-        : { kind: 'bottom', hx: random(0, 50) };
+        ? Math.random() < 0.5
+          ? { kind: 'note', index: Math.floor(Math.random() * count), fx: random(0.6, 0.9) }
+          : { kind: 'note', index: Math.floor(Math.random() * count), fx: random(0.15, 0.85), fy: random(0.3, 0.75) }
+        : { kind: 'bottom', fx: Math.random() };
     const to = pointOf(plank, next);
     if (!to) return;
     // Летит головой вперёд (на рисунке голова смотрит вверх), а сев, разворачивается как придётся.
