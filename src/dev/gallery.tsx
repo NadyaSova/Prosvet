@@ -27,6 +27,8 @@ style.textContent = `
   .gallery .valley .valley__scene { width: calc(100% * 960 / 380); height: 100%; }
   .gallery svg.valley__scene[style] { max-width: none; }
   .gallery__row-title { margin: 8px 0 4px; font-size: 16px; }
+  .gallery__grid { display: grid; gap: 16px; }
+  .gallery__grid--three { grid-template-columns: repeat(3, 1fr); }
   .gallery__phones { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
   .gallery__phone { width: 380px; }
   /* Экран телефона — с выравниванием, как в приложении, а не по центру, как подписи рисунков галереи. */

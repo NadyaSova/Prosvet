@@ -292,57 +292,83 @@ function Bush({ size, rng, blossoms }: { size: PlantSize; rng: Rng; blossoms: st
   );
 }
 
-const FLAX_BLUES = ['#7ea3db', '#6b90d2', '#94b5e6'];
+// Яркий васильково-синий: голубой на зелёном холме терялся.
+const FLAX_BLUES = ['#3d7bf2', '#2f6be0', '#5a92fa'];
+/** Тёмная кайма цветка и стеблей — отделяет их от зелёного фона. */
+const FLAX_EDGE = '#24406e';
+const FLAX_STEM_EDGE = '#34522c';
+/** Стебли и листья светлые, соломенно-зелёные: тёмно-зелёные сливались с холмом. */
+const FLAX_STEM = '#cdd67e';
 
-/** Цветок льна: пять голубых лепестков вокруг светлой серединки. */
+/** Цветок льна: пять синих лепестков в тёмной кайме вокруг жёлтой серединки. */
 function FlaxFlower({ x, y, r, color }: { x: number; y: number; r: number; color: string }) {
+  const petals = [0, 1, 2, 3, 4].map((i) => {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    return [x + Math.cos(a) * r, y + Math.sin(a) * r] as const;
+  });
   return (
     <>
-      {[0, 1, 2, 3, 4].map((i) => {
-        const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
-        return <circle key={i} cx={x + Math.cos(a) * r} cy={y + Math.sin(a) * r} r={r * 0.85} fill={color} />;
-      })}
-      <circle cx={x} cy={y} r={r * 0.55} fill="#f1e3a0" />
+      {petals.map(([cx, cy], i) => (
+        <circle key={`e${i}`} cx={cx} cy={cy} r={r * 0.85 + 0.22} fill={FLAX_EDGE} />
+      ))}
+      {petals.map(([cx, cy], i) => (
+        <circle key={i} cx={cx} cy={cy} r={r * 0.85} fill={color} />
+      ))}
+      <circle cx={x} cy={y} r={r * 0.5} fill="#ffe680" />
+    </>
+  );
+}
+
+/** Линия стебля: тёмная подложка и светлая линия поверх. */
+function FlaxStem({ d, w }: { d: string; w: number }) {
+  return (
+    <>
+      <path d={d} stroke={FLAX_STEM_EDGE} stroke-width={w + 0.5} stroke-linecap="round" fill="none" />
+      <path d={d} stroke={FLAX_STEM} stroke-width={w} stroke-linecap="round" fill="none" />
     </>
   );
 }
 
 /**
- * Лён (Нити: из льна прядут нити) — куртинка тонких стеблей с голубыми цветками.
+ * Лён (Нити: из льна прядут нити) — куртинка тонких стеблей с синими цветками.
  * Как цветы Разведки, растёт числом стеблей, а не высотой.
  */
 function Flax({ size, rng }: { size: PlantSize; rng: Rng }) {
   const n = { small: 4, medium: 6, large: 9 }[size];
-  const r = 0.72;
+  const r = 1.15;
   return (
     <>
       {Array.from({ length: n }, (_, i) => {
-        const x = (i - (n - 1) / 2) * 1.9 + (rng() - 0.5) * 1.2;
-        const h = vary(rng, 9.5, 0.2);
+        const x = (i - (n - 1) / 2) * 2.5 + (rng() - 0.5) * 1.2;
+        const h = vary(rng, 10, 0.2);
         const lean = (rng() - 0.5) * 2.2;
         const tx = x + lean;
         const color = pickFrom(FLAX_BLUES, rng);
         const side = rng() < 0.5 ? -1 : 1;
         // У части стеблей сбоку второй цветок или бутон.
         const twig = rng();
-        const fx = x + lean * 0.8 + side * 1.6;
-        const fy = -h * 0.8;
+        const fx = x + lean * 0.8 + side * 2;
+        const fy = -h * 0.78;
+        const lx = x + lean * 0.15 + side * 0.9;
+        const ly = -h * 0.4;
         return (
           <g key={i}>
-            <path d={`M${x} 0 Q${x + lean * 0.2} ${-h * 0.5} ${tx} ${-h}`} stroke="#6f9a55" stroke-width="0.45" fill="none" />
+            <FlaxStem d={`M${x} 0 Q${x + lean * 0.2} ${-h * 0.5} ${tx} ${-h}`} w={0.6} />
             <ellipse
-              cx={x + lean * 0.15 + side * 0.7}
-              cy={-h * 0.4}
-              rx={1.1}
-              ry={0.28}
-              fill="#7faa63"
-              transform={`rotate(${side * -35} ${x + lean * 0.15 + side * 0.7} ${-h * 0.4})`}
+              cx={lx}
+              cy={ly}
+              rx={1.4}
+              ry={0.4}
+              fill={FLAX_STEM}
+              stroke={FLAX_STEM_EDGE}
+              stroke-width="0.25"
+              transform={`rotate(${side * -35} ${lx} ${ly})`}
             />
-            {twig < 0.6 && (
-              <path d={`M${x + lean * 0.6} ${-h * 0.62} L${fx} ${fy}`} stroke="#6f9a55" stroke-width="0.35" fill="none" />
+            {twig < 0.6 && <FlaxStem d={`M${x + lean * 0.6} ${-h * 0.62} L${fx} ${fy}`} w={0.45} />}
+            {twig < 0.35 && <FlaxFlower x={fx} y={fy} r={r * 0.85} color={pickFrom(FLAX_BLUES, rng)} />}
+            {twig >= 0.35 && twig < 0.6 && (
+              <ellipse cx={fx} cy={fy} rx={0.55} ry={0.85} fill="#5a92fa" stroke={FLAX_EDGE} stroke-width="0.25" />
             )}
-            {twig < 0.35 && <FlaxFlower x={fx} y={fy} r={r * 0.9} color={pickFrom(FLAX_BLUES, rng)} />}
-            {twig >= 0.35 && twig < 0.6 && <ellipse cx={fx} cy={fy} rx={0.45} ry={0.7} fill="#7faa63" />}
             <FlaxFlower x={tx} y={-h} r={r} color={color} />
           </g>
         );
