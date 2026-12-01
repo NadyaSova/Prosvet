@@ -3,7 +3,7 @@
 // («Отправила?», находка, итог разбора вакансии).
 
 import type { ComponentChildren } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BALANCE } from '../config/balance';
 import type { BossSessionDone, CompletedTask } from '../logic/game';
 import type { LootCard as Loot } from '../logic/loot';
@@ -328,8 +328,26 @@ function VerdictAsk({ reward, onAnswer }: { reward: ShownReward; onAnswer?: (a: 
   );
 }
 
+/** Как находка (cleanFinding): пробелы по краям и повторы убраны, длина ограничена. */
+function cleanLine(text: string, maxLength: number): string {
+  return text.trim().replace(/\s+/g, ' ').slice(0, maxLength).trim();
+}
+
+/** То же для нескольких строк: переносы остаются, пустых строк подряд не больше одной. */
+function cleanLines(text: string, maxLength: number): string {
+  return text
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, maxLength)
+    .trim();
+}
+
 /**
  * Строка на линии для письма: находка после чтения сообществ, заметка к подходу к боссу.
+ * multiline — линованное поле на несколько строк, растёт вместе с текстом (заметка к подходу).
  * Записанный текст остаётся на линии, кнопки нет; под линией слева «✓ записано», справа — tag (метка бонуса).
  * Поправила текст — отметка пропадает, снова кнопка. onSave нет — записать уже нельзя: только показать записанное.
  */
@@ -341,6 +359,7 @@ export function InkLine({
   button,
   onSave,
   tag,
+  multiline = false,
 }: {
   question: string;
   hint: string;
@@ -349,18 +368,27 @@ export function InkLine({
   button: string;
   onSave?: (text: string) => void;
   tag?: ComponentChildren;
+  multiline?: boolean;
 }) {
   const [text, setText] = useState(saved ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  // Поле растёт под текст: длинную заметку видно целиком, без прокрутки внутри.
+  useLayoutEffect(() => {
+    const area = areaRef.current;
+    if (!area) return;
+    area.style.height = 'auto';
+    area.style.height = `${area.scrollHeight}px`;
+  }, [text, multiline]);
   if (!saved && !onSave) return null;
-  // Как находка (cleanFinding): пробелы по краям и повторы убраны, длина ограничена.
-  const clean = text.trim().replace(/\s+/g, ' ').slice(0, maxLength).trim();
+  const clean = multiline ? cleanLines(text, maxLength) : cleanLine(text, maxLength);
   const isSaved = saved !== undefined && clean === saved;
   function save(e: Event) {
     e.preventDefault();
     if (!clean || isSaved || !onSave) return;
     // Как в голубятне: сначала отпустить поле, чтобы клавиатура Android дописала слово.
     inputRef.current?.blur();
+    areaRef.current?.blur();
     onSave(clean);
   }
   return (
@@ -368,15 +396,27 @@ export function InkLine({
       <label class="field">
         <span class="reward-note__question">{question}</span>
         <span class="reward-note__hint small">{hint}</span>
-        <input
-          type="text"
-          class="ink-input"
-          ref={inputRef}
-          maxLength={maxLength}
-          readOnly={!onSave}
-          value={text}
-          onInput={(e) => setText(e.currentTarget.value)}
-        />
+        {multiline ? (
+          <textarea
+            class="ink-area"
+            ref={areaRef}
+            rows={2}
+            maxLength={maxLength}
+            readOnly={!onSave}
+            value={text}
+            onInput={(e) => setText(e.currentTarget.value)}
+          />
+        ) : (
+          <input
+            type="text"
+            class="ink-input"
+            ref={inputRef}
+            maxLength={maxLength}
+            readOnly={!onSave}
+            value={text}
+            onInput={(e) => setText(e.currentTarget.value)}
+          />
+        )}
       </label>
       {saved !== undefined && (
         <div class="reward-note__tag-row">
@@ -428,7 +468,8 @@ function BossNote({ reward, onNote }: { reward: ShownReward; onNote?: (note: str
     <section class={`reward-note task--${reward.branch}`}>
       <InkLine
         question="Что было в этот раз?"
-        hint="Что нашла, что сделала, с чего начать в следующий раз — одной строкой. Можно и пропустить."
+        hint="Что нашла, что сделала, с чего начать в следующий раз. Можно и пропустить."
+        multiline
         saved={boss.note}
         maxLength={BALANCE.bosses.sessionNoteMaxLength}
         button="Записать"

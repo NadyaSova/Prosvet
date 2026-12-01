@@ -3255,6 +3255,7 @@ textarea:focus {
 
 .boss__session-note {
   font-style: italic;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
@@ -3297,6 +3298,7 @@ textarea:focus {
 .stopwatch__last-note {
   color: var(--color-text);
   font-style: italic;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
