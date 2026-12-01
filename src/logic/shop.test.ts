@@ -54,6 +54,13 @@ describe('лавка за золото', () => {
     expect(r.state.player.inventory).toEqual([]);
   });
 
+  it('светлячки уходят в запас: место выбирает пользователь', () => {
+    const r = buyGood({ player: rich(), valley: emptyValley() }, good('fireflies'), NOW, createRng(1))!;
+    expect(r.state.player.inventory).toEqual(['fireflies']);
+    expect(r.state.valley.decor).toEqual([]);
+    expect(r.placed).toBeNull();
+  });
+
   it('вещь лагеря — одна', () => {
     const w = { player: rich(), valley: emptyValley() };
     const r = buyGood(w, good('lantern'), NOW, createRng(1))!;

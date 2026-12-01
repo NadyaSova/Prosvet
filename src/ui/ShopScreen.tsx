@@ -4,6 +4,7 @@
 
 import { useState } from 'preact/hooks';
 import { couponHistory, GOODS, goodStatus, type Good, type GoodStatus } from '../logic/shop';
+import { choosesSpot } from '../logic/valley';
 import type { Coupon, PlayerState, ShopState, ValleyState } from '../model/types';
 import { BackBar } from './common';
 import { dateText, plural } from './format';
@@ -24,7 +25,7 @@ interface Props {
 
 const SECTIONS: { kind: Good['kind']; title: string; hint: string }[] = [
   { kind: 'plant', title: 'Саженцы', hint: 'Ждут в запасе, пока не посадишь. Место выбираешь сама.' },
-  { kind: 'decor', title: 'Редкости', hint: 'Сразу появляются в долине, на своих местах.' },
+  { kind: 'decor', title: 'Редкости', hint: 'Олень и радуга сразу появляются на своих местах. Светлячкам место выбираешь сама.' },
   { kind: 'camp', title: 'Лагерь', hint: 'Вещи у костра, каждая — одна.' },
 ];
 
@@ -103,11 +104,11 @@ export function ShopScreen({ tab, player, valley, shop, onBuyGood, onBuyPrize }:
         <>
           {bought && (
             <div class="notice" role="status">
-              {bought.kind === 'plant' ? (
+              {choosesSpot(bought.id) ? (
                 <>
                   <p>{goodLabel(bought).name} — в запасе.</p>
                   <button type="button" class="link-button" onClick={() => go(`valley/plant/${bought.id}`)}>
-                    Посадить
+                    {bought.kind === 'plant' ? 'Посадить' : 'Выбрать место'}
                   </button>
                 </>
               ) : (

@@ -18,7 +18,7 @@ function decorScene(kind: SceneDecor['kind']): SceneDecor {
 /** Рамка вокруг рисунка в координатах долины. */
 const DECOR_VIEW: Record<SceneDecor['kind'], (x: number, y: number) => string> = {
   deer: (x, y) => `${x - 17} ${y - 18} 30 21`,
-  fireflies: (x, y) => `${x - 30} ${y - 34} 60 36`,
+  fireflies: (x, y) => `${x - 27} ${y - 29} 54 30`,
   rainbow: (x, y) => `${x - 74} ${y - 74} 148 78`,
 };
 

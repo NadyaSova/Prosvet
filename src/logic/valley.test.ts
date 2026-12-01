@@ -12,7 +12,9 @@ import {
   CAPACITY,
   canPlantItem,
   chooseSlot,
+  choosesSpot,
   emptyValley,
+  fireflyChoices,
   isDistrictOpen,
   mistFrontier,
   plantForCompletion,
@@ -149,6 +151,46 @@ describe('семена и редкости', () => {
     }
     expect(anchors).toEqual([0, 1, 2, 0]);
     expect(sceneOf(v).decor.map((d) => d.layer)).toEqual([0, 0, 0, 1]);
+  });
+
+  it('светлячки встают на выбранное место; занятое не предлагается', () => {
+    const v = emptyValley();
+    const choices = fireflyChoices(v);
+    const spots = DECOR_ANCHORS.fireflies;
+    // Пустая долина: свободные места левее края тумана, слева направо.
+    expect(choices.length).toBeGreaterThanOrEqual(2);
+    for (const i of choices) expect(spots[i]!.x).toBeLessThan(mistFrontier(v));
+    expect(choices.map((i) => spots[i]!.x)).toEqual([...choices.map((i) => spots[i]!.x)].sort((a, b) => a - b));
+
+    const pick = choices.at(-1)!;
+    const r = plantItem(v, 'fireflies', NOW, createRng(1), pick)!;
+    expect(r.object).toMatchObject({ kind: 'fireflies', anchor: pick });
+    expect(fireflyChoices(r.valley)).not.toContain(pick);
+    expect(plantItem(r.valley, 'fireflies', NOW, createRng(2), pick)).toBeNull();
+    expect(plantItem(v, 'fireflies', NOW, createRng(2), 99)).toBeNull();
+  });
+
+  it('светлячкам в открытой части негде — ближайшее место у тумана, а когда заняты все — облако растёт', () => {
+    const spots = DECOR_ANCHORS.fireflies;
+    let v = emptyValley();
+    const open = fireflyChoices(v);
+    for (const i of open) v = plantItem(v, 'fireflies', NOW + i, createRng(i), i)!.valley;
+    const next = fireflyChoices(v);
+    expect(next).toHaveLength(1);
+    expect(spots[next[0]!]!.x).toBe(Math.min(...spots.filter((_, i) => !open.includes(i)).map((s) => s.x)));
+
+    let all = emptyValley();
+    for (let i = 0; i < spots.length; i++) all = plantItem(all, 'fireflies', NOW + i, createRng(i), fireflyChoices(all)[0])!.valley;
+    expect(new Set(all.decor.map((d) => d.anchor)).size).toBe(spots.length);
+    const again = fireflyChoices(all);
+    expect(again.length).toBeGreaterThan(0);
+    all = plantItem(all, 'fireflies', NOW, createRng(1), again[0])!.valley;
+    expect(Math.max(...sceneOf(all).decor.map((d) => d.layer))).toBe(1);
+  });
+
+  it('место выбирают семенам, саженцам и светлячкам; олень и радуга встают сами', () => {
+    expect(['rowan', 'flowers', 'fireflies'].map(choosesSpot)).toEqual([true, true, true]);
+    expect(['deer', 'rainbow', 'oak'].map(choosesSpot)).toEqual([false, false, false]);
   });
 
   it('вторая радуга — двойная', () => {

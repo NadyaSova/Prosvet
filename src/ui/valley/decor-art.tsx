@@ -70,21 +70,92 @@ function Deer({ d }: { d: SceneDecor }) {
   );
 }
 
-function Fireflies({ d }: { d: SceneDecor }) {
-  const rng = createRng(d.seed);
-  const n = 6;
+/** Облако светлячков: полуоси, высота середины над травой, сколько огоньков. В единицах у переднего края. */
+const FIREFLY_CLOUD = { rx: 19, ry: 10, lift: 15, count: 15 } as const;
+
+interface Firefly {
+  x: number;
+  y: number;
+  /** Размер огонька: 0,6–1,3. */
+  s: number;
+  /** Мерцание и полёт: длительность и сдвиг по времени, в секундах. */
+  blink: number;
+  blinkAt: number;
+  drift: number;
+  driftAt: number;
+  back: boolean;
+}
+
+/**
+ * Огоньки облака. Гуще к середине, не ближе 3,4 друг к другу — без кучек и без рядов.
+ * Два-три отбились от облака и летают по краю.
+ */
+function fireflies(seed: number): Firefly[] {
+  const rng = createRng(seed);
+  const { rx, ry, count } = FIREFLY_CLOUD;
+  const out: Firefly[] = [];
+  const add = (x: number, y: number, s: number) =>
+    out.push({ x, y, s, blink: 2.6 + rng() * 2.4, blinkAt: -rng() * 5, drift: 5 + rng() * 4, driftAt: -rng() * 9, back: rng() < 0.5 });
+  for (let tries = 0; out.length < count && tries < 300; tries++) {
+    const a = rng() * Math.PI * 2;
+    const r = Math.pow(rng(), 0.75);
+    const x = Math.cos(a) * r * rx;
+    const y = Math.sin(a) * r * ry;
+    if (out.some((p) => Math.hypot(p.x - x, p.y - y) < 3.4)) continue;
+    // Ближе к середине — крупнее и ярче.
+    add(x, y, 1.3 - r * 0.5 - rng() * 0.15);
+  }
+  const strays = 2 + Math.floor(rng() * 2);
+  for (let i = 0; i < strays; i++) {
+    const a = rng() * Math.PI * 2;
+    const r = 1.2 + rng() * 0.3;
+    add(Math.cos(a) * r * rx, Math.sin(a) * r * ry - 2, 0.6 + rng() * 0.15);
+  }
+  return out;
+}
+
+/**
+ * Облако светлячков над травой: место — в (0, 0), облако висит над ним. Мягкое свечение вокруг,
+ * огоньки мерцают и медленно кружат. Второе облако на том же месте (layer 1) — рядом: облако становится больше.
+ */
+export function FirefliesArt({ seed, layer = 0 }: { seed: number; layer?: number }) {
+  const { rx, ry, lift } = FIREFLY_CLOUD;
+  const side = seed % 2 ? 1 : -1;
+  const cx = layer * side * rx * 0.75;
+  const cy = -lift - layer * 3;
+  const haze = `firefly-haze-${seed}-${layer}`;
   return (
-    <g>
-      {Array.from({ length: n }, (_, i) => {
-        const x = d.x + (rng() - 0.5) * 50 + d.layer * 8;
-        const y = d.y - 6 - rng() * 22;
-        return (
-          <g key={i} class="firefly" style={{ animationDelay: `${-rng() * 4}s` }}>
-            <circle cx={x} cy={y} r="2.4" fill={PALETTE.glow} opacity="0.35" />
-            <circle cx={x} cy={y} r="0.9" fill="#fff8d0" />
+    <g transform={`translate(${cx} ${cy})`}>
+      <defs>
+        <radialGradient id={haze}>
+          <stop offset="0" stop-color={PALETTE.glow} stop-opacity="0.32" />
+          <stop offset="0.5" stop-color={PALETTE.glow} stop-opacity="0.14" />
+          <stop offset="1" stop-color={PALETTE.glow} stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse rx={rx * 1.5} ry={ry * 1.6} fill={`url(#${haze})`} />
+      {fireflies(seed + layer).map((f, i) => (
+        <g
+          key={i}
+          class="firefly-drift"
+          style={{ animationDuration: `${f.drift.toFixed(2)}s`, animationDelay: `${f.driftAt.toFixed(2)}s`, animationDirection: f.back ? 'reverse' : 'normal' }}
+        >
+          <g class="firefly" style={{ animationDuration: `${f.blink.toFixed(2)}s`, animationDelay: `${f.blinkAt.toFixed(2)}s` }}>
+            <circle cx={f.x.toFixed(2)} cy={f.y.toFixed(2)} r={(2.6 * f.s).toFixed(2)} fill={PALETTE.glow} opacity="0.3" />
+            <circle cx={f.x.toFixed(2)} cy={f.y.toFixed(2)} r={(1.3 * f.s).toFixed(2)} fill={PALETTE.glow} opacity="0.55" />
+            <circle cx={f.x.toFixed(2)} cy={f.y.toFixed(2)} r={(0.7 * f.s).toFixed(2)} fill="#fffbe6" />
           </g>
-        );
-      })}
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function Fireflies({ d }: { d: SceneDecor }) {
+  const k = depthScale(d.y);
+  return (
+    <g transform={`translate(${d.x} ${d.y}) scale(${k.toFixed(3)})`}>
+      <FirefliesArt seed={d.seed} layer={d.layer} />
     </g>
   );
 }

@@ -1,7 +1,7 @@
 // Лавка. SPEC.md §9.3, §9.5. Чистые функции: время, генератор случайных чисел и id — в параметрах.
 //
-// За золото — внутренние награды: саженцы (ждут в запасе, место выбирает пользователь), редкости
-// (встают на свои места сразу), вещи лагеря (каждая одна). За звёзды — внешние призы: пользователь
+// За золото — внутренние награды: саженцы и светлячки (ждут в запасе, место выбирает пользователь), олень
+// и радуга (встают на свои места сразу), вещи лагеря (каждая одна). За звёзды — внешние призы: пользователь
 // сама заводит призы, покупка выдаёт купон. «Свой купон» — разовый, без заведённого приза.
 
 import { BALANCE } from '../config/balance';
@@ -19,7 +19,7 @@ import {
   type ValleyState,
 } from '../model/types';
 import type { Rng } from './rng';
-import { addCampItem, isDistrictOpen, plantItem } from './valley';
+import { addCampItem, choosesSpot, isDistrictOpen, plantItem } from './valley';
 
 export function emptyShop(): ShopState {
   return { prizes: [], coupons: [] };
@@ -66,8 +66,8 @@ export function goodStatus(w: Wallet, good: Good): GoodStatus {
 }
 
 /**
- * Покупка за золото. Саженец уходит в запас (посадить — кнопкой «Посадить», место выбирает пользователь),
- * редкость и вещь лагеря сразу появляются в долине. null — купить нельзя (см. goodStatus).
+ * Покупка за золото. Саженец и светлячки уходят в запас (место выбирает пользователь), олень, радуга
+ * и вещь лагеря сразу появляются в долине. null — купить нельзя (см. goodStatus).
  */
 export function buyGood<S extends Wallet>(
   state: S,
@@ -81,6 +81,8 @@ export function buyGood<S extends Wallet>(
     case 'plant':
       return { state: { ...state, player: { ...player, inventory: [...player.inventory, good.id] } }, placed: null };
     case 'decor': {
+      // Светлячкам место выбирает пользователь — они, как саженец, ждут в запасе.
+      if (choosesSpot(good.id)) return { state: { ...state, player: { ...player, inventory: [...player.inventory, good.id] } }, placed: null };
       const r = plantItem(state.valley, good.id, now, rng);
       if (!r) return null;
       return { state: { ...state, player, valley: r.valley }, placed: r.object as ValleyDecor };

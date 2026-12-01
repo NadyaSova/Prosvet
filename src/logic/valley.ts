@@ -214,9 +214,33 @@ export function canPlantItem(v: ValleyState, item: string): boolean {
   return isPlantItem(item) && !isDistrictOpen(v);
 }
 
+/** Место выбирает пользователь: семенам, саженцам и светлячкам. Олень и радуга встают на свои места сами. */
+export function choosesSpot(item: string): boolean {
+  return isPlantItem(item) || item === 'fireflies';
+}
+
+/**
+ * Куда можно выпустить светлячков (номера мест DECOR_ANCHORS.fireflies, слева направо): свободные места
+ * в открытой части долины; если там всё занято — ближайшее свободное у края тумана; если заняты все места —
+ * любое открытое, облако там станет больше.
+ */
+export function fireflyChoices(v: ValleyState): number[] {
+  const spots = DECOR_ANCHORS.fireflies;
+  const taken = new Set(v.decor.filter((d) => d.kind === 'fireflies').map((d) => d.anchor % spots.length));
+  const edge = mistFrontier(v) - 20;
+  const byX = spots.map((_, i) => i).sort((a, b) => spots[a]!.x - spots[b]!.x);
+  const open = byX.filter((i) => spots[i]!.x < edge);
+  const free = byX.filter((i) => !taken.has(i));
+  const freeOpen = free.filter((i) => spots[i]!.x < edge);
+  if (freeOpen.length) return freeOpen;
+  if (free.length) return free.slice(0, 1);
+  return open.length ? open : byX;
+}
+
 /**
  * Сажает семя или саженец (на место slot, если оно среди plantChoices; без slot — место выбирает приложение)
- * или ставит редкость. null — такого предмета нет, растению негде расти или место не подходит.
+ * или ставит редкость. Светлячкам slot — номер места из fireflyChoices (без slot — первое из них).
+ * null — такого предмета нет, растению негде расти или место не подходит.
  */
 export function plantItem(
   v: ValleyState,
@@ -227,10 +251,16 @@ export function plantItem(
 ): { valley: ValleyState; object: ValleyPlant | ValleyDecor } | null {
   if (isDecorItem(item)) {
     const count = v.decor.filter((d) => d.kind === item).length;
+    let anchor = count % DECOR_ANCHORS[item].length;
+    if (item === 'fireflies') {
+      const choices = fireflyChoices(v);
+      if (slot !== undefined && !choices.includes(slot)) return null;
+      anchor = slot ?? choices[0]!;
+    }
     const decor: ValleyDecor = {
       id: `${item}-${now}-${count}`,
       kind: item,
-      anchor: count % DECOR_ANCHORS[item].length,
+      anchor,
       seed: newSeed(rng),
       plantedAt: now,
     };

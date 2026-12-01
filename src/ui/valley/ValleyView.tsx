@@ -8,10 +8,12 @@ import { createRng } from '../../logic/rng';
 import type { FireLevel } from '../../logic/streak';
 import {
   districtCapacity,
+  fireflyChoices,
   gardenSite,
   landmarkSite,
   latestPlant,
   mistFrontier,
+  plantChoices,
   sceneOf,
   type SceneGarden,
   type SceneLandmark,
@@ -20,6 +22,7 @@ import {
 import {
   BANDS,
   CAMP,
+  DECOR_ANCHORS,
   depthScale,
   hillTop,
   RIVER,
@@ -108,6 +111,19 @@ export interface SceneProps {
 
 const NO_BOSSES: readonly Boss[] = [];
 
+/** Место, которое можно выбрать: номер и точка на земле. */
+export interface PickSpot {
+  id: number;
+  x: number;
+  y: number;
+}
+
+/** Куда можно поставить предмет из запаса: места растений семени и саженцу, места светлячков — светлячкам. */
+export function pickSpots(valley: ValleyState, item: string): PickSpot[] {
+  if (item === 'fireflies') return fireflyChoices(valley).map((id) => ({ id, ...DECOR_ANCHORS.fireflies[id]! }));
+  return plantChoices(valley).map((id) => ({ id, x: SLOTS[id]!.x, y: SLOTS[id]!.y }));
+}
+
 /** Растение, сооружение или место босса — для рисования по глубине. */
 interface DepthItem {
   y: number;
@@ -164,8 +180,8 @@ export function ValleyScene({
   pick,
 }: SceneProps & {
   style?: Record<string, string>;
-  /** Выбор места для семени или саженца: свободные места кружками, нажатие — посадить сюда. */
-  pick?: { slots: readonly number[]; onPick: (slot: number) => void };
+  /** Выбор места для семени, саженца или светлячков: места кружками, нажатие — сюда. id — номер места. */
+  pick?: { spots: readonly PickSpot[]; onPick: (id: number) => void };
 }) {
   const scene = useMemo(() => sceneOf(valley, bosses), [valley, bosses]);
 
@@ -305,17 +321,16 @@ export function ValleyScene({
 
       {pick && (
         <g class="valley__pick">
-          {pick.slots.map((i) => {
-            const s = SLOTS[i]!;
+          {pick.spots.map((s) => {
             const k = depthScale(s.y);
             return (
               <g
-                key={i}
+                key={s.id}
                 class="pick-spot"
                 transform={`translate(${s.x} ${s.y})`}
                 role="button"
-                aria-label={`Место ${i + 1}`}
-                onClick={() => pick.onPick(i)}
+                aria-label={`Место ${s.id + 1}`}
+                onClick={() => pick.onPick(s.id)}
               >
                 {/* Зона нажатия больше видимого кружка. */}
                 <circle r={11 * k} fill="transparent" />

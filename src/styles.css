@@ -902,6 +902,18 @@ h2 {
   50% { opacity: 1; }
 }
 
+/* Светлячок медленно кружит на месте: сдвиг — в единицах рисунка. Длительность и задержка — у каждого свои. */
+.firefly-drift {
+  animation: firefly-drift 7s ease-in-out infinite;
+}
+
+@keyframes firefly-drift {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(1.8px, -1.3px); }
+  50% { transform: translate(0.4px, -2.6px); }
+  75% { transform: translate(-1.7px, -1px); }
+}
+
 .kettle__steam,
 .lantern__glow {
   animation: smoke 4s ease-in-out infinite;
@@ -934,6 +946,7 @@ h2 {
   .campfire__flame,
   .campfire__smoke,
   .firefly,
+  .firefly-drift,
   .kettle__steam,
   .lantern__glow,
   .pick-spot__ring {

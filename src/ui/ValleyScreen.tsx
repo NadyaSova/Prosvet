@@ -10,14 +10,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Feather } from '../logic/pigeons';
 import type { FireLevel } from '../logic/streak';
-import { canPlantItem, districtCapacity, isPlantItem, plantChoices, sceneOf } from '../logic/valley';
+import { canPlantItem, choosesSpot, districtCapacity, isPlantItem, sceneOf } from '../logic/valley';
 import { VIEW_WIDTH, WORLD } from '../logic/valley-district';
 import type { Boss, PlantKind, ValleyState } from '../model/types';
 import { BackBar } from './common';
 import { plural } from './format';
 import { plantName } from './labels';
 import { PlantRow } from './valley/PlantRow';
-import { focusOf, SCENE_HEIGHT, ValleyScene } from './valley/ValleyView';
+import { focusOf, pickSpots, SCENE_HEIGHT, ValleyScene } from './valley/ValleyView';
 
 interface Props {
   valley: ValleyState;
@@ -30,9 +30,9 @@ interface Props {
   fresh: string | null;
   /** Запас: семена из карт добычи, саженцы из лавки, редкости. */
   inventory: readonly string[];
-  /** Поставить редкость (место у неё своё). */
+  /** Поставить оленя или радугу (место у них своё). */
   onPlant: (item: string) => void;
-  /** Посадить семя или саженец на выбранное место. */
+  /** Посадить семя или саженец или выпустить светлячков на выбранное место. */
   onPlantAt: (item: string, slot: number) => void;
   /** Открыть экран сразу в выборе места для этого семени (кнопка «Посадить» на главном экране и в лавке). */
   choosing?: string;
@@ -269,8 +269,9 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     for (const i of inventory) if (isPlantItem(i)) counts.set(i, (counts.get(i) ?? 0) + 1);
     return [...counts];
   }, [inventory]);
-  const choosingNow = item !== null && inventory.includes(item) && canPlantItem(valley, item) ? item : null;
-  const slots = useMemo(() => (choosingNow ? plantChoices(valley) : []), [choosingNow, valley]);
+  const choosingNow = item !== null && inventory.includes(item) && choosesSpot(item) && canPlantItem(valley, item) ? item : null;
+  const spots = useMemo(() => (choosingNow ? pickSpots(valley, choosingNow) : []), [choosingNow, valley]);
+  const choosingPlant = choosingNow !== null && isPlantItem(choosingNow);
 
   function pickSlot(slot: number) {
     if (!choosingNow) return;
@@ -284,7 +285,7 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
       <div class="valley-screen__bar">
         {choosingNow ? (
           <div class="choose-bar">
-            {seeds.length > 1 && (
+            {choosingPlant && seeds.length > 1 && (
               <div class="choose-bar__seeds" role="group" aria-label="Что посадить">
                 {seeds.map(([kind, count]) => (
                   <button
@@ -301,7 +302,8 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
               </div>
             )}
             <p class="small valley-screen__note">
-              Куда посадить: {plantName({ kind: choosingNow as PlantKind, size: 'medium' })}? Нажми на светлый кружок.
+              {choosingPlant ? `Куда посадить: ${plantName({ kind: choosingNow as PlantKind, size: 'medium' })}?` : 'Куда выпустить светлячков?'}{' '}
+              Нажми на светлый кружок.
             </p>
             <button type="button" class="link-button" onClick={() => setItem(null)}>
               Отмена
@@ -327,7 +329,7 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
             cloakStage={cloakStage}
             fresh={fresh}
             style={{ width: `${WORLD.width * scale}px`, height: `${SCENE_HEIGHT * scale}px` }}
-            pick={choosingNow ? { slots, onPick: pickSlot } : undefined}
+            pick={choosingNow ? { spots, onPick: pickSlot } : undefined}
           />
         )}
       </div>
