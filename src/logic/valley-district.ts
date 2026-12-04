@@ -2,6 +2,7 @@
 // Это данные модели («где что может расти»), а не рисунок: рендер берёт отсюда координаты
 // и сам решает, как их нарисовать. Координаты — мировые: панорама шириной WORLD.width.
 
+import type { PlantKind, PlantSize } from '../model/types';
 import { createRng } from './rng';
 
 export const WORLD = { width: 960, height: 240 } as const;
@@ -99,6 +100,26 @@ function buildSlots(): Slot[] {
 
 /** Места для растений, по порядку открытия. Номер места — индекс в этом списке. */
 export const SLOTS: readonly Slot[] = buildSlots();
+
+/**
+ * Сколько места растение занимает в стороны от ствола: половина ширины рисунка у самого переднего края,
+ * дальше — меньше, по depthScale. Средняя по сидам, измерена по рисункам plant-art.tsx (04.12.2026).
+ * Перерисовали растение — перемерить.
+ */
+export const PLANT_REACH: Record<PlantKind, Record<PlantSize, number>> = {
+  oak: { small: 7, medium: 12, large: 18 },
+  birch: { small: 4, medium: 7, large: 10 },
+  willow: { small: 9, medium: 17, large: 24 },
+  pine: { small: 5, medium: 11, large: 16 },
+  flowers: { small: 4, medium: 7, large: 9 },
+  bush: { small: 6, medium: 8, large: 11 },
+  flax: { small: 7, medium: 10, large: 13 },
+  hazel: { small: 8, medium: 14, large: 21 },
+  rowan: { small: 5, medium: 8, large: 12 },
+  apple: { small: 7, medium: 13, large: 18 },
+  lilac: { small: 11, medium: 11, large: 11 },
+  sunflower: { small: 6, medium: 6, large: 8 },
+};
 
 /**
  * Сооружения конечных боссов (docs/phase2-plan.md §5.2): высота рамки рисунка у самого переднего края;

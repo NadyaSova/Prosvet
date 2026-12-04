@@ -3,7 +3,7 @@ import { findBossTemplate } from './data/boss-templates';
 import { DEFAULT_TASKS } from './data/default-tasks';
 import { PHRASES, type PhraseContext } from './data/phrases';
 import { archiveBoss, cancelStopwatch, createBoss, measuredMinutes, releaseBoss, runningBoss, type NewBoss } from './logic/bosses';
-import { syncBossPlaces } from './logic/valley';
+import { moveObject, syncBossPlaces } from './logic/valley';
 import {
   answerPigeonAction,
   cancelTask,
@@ -604,6 +604,14 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     setFresh(r.object.id);
   }
 
+  /** Пересадить растение, редкость, сооружение или место босса. Растение и редкость растут на новом месте заново. */
+  function move(id: string, spot: number) {
+    const valley = moveObject(gameRef.current.valley, id, spot);
+    if (!valley) return;
+    commit({ ...gameRef.current, valley });
+    if (valley.plants.some((p) => p.id === id) || valley.decor.some((d) => d.id === id)) setFresh(id);
+  }
+
   // Лавка
 
   function buyGoodAction(good: Good): boolean {
@@ -907,6 +915,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
         inventory={game.player.inventory}
         onPlant={(item) => plant(item)}
         onPlantAt={plant}
+        onMove={move}
         choosing={valleyView.choosing}
       />
     );

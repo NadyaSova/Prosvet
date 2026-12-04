@@ -311,7 +311,10 @@ export function normalizeValley(raw: unknown): ValleyState | null {
   const owners = new Set<string>();
   const landmarks = bossPlaces(raw.landmarks, LANDMARK_SITES.length, owners);
   const gardens = bossPlaces(raw.gardens, GARDEN_SITES.length, owners);
-  return { plants, decor, camp, landmarks, gardens };
+  const valley: ValleyState = { plants, decor, camp, landmarks, gardens };
+  // Граница тумана после пересадок появилась 04.12.2026.
+  if (typeof raw.openedTo === 'number' && Number.isFinite(raw.openedTo)) valley.openedTo = raw.openedTo;
+  return valley;
 }
 
 /** Сооружения или места боссов: на одном месте — одно, у босса — одно на всю долину. */

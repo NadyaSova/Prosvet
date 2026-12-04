@@ -13,10 +13,14 @@ import {
   canPlantItem,
   chooseSlot,
   choosesSpot,
+  crowding,
   emptyValley,
   fireflyChoices,
   isDistrictOpen,
   mistFrontier,
+  movables,
+  moveObject,
+  moveSpots,
   plantForCompletion,
   plantChoices,
   plantItem,
@@ -97,11 +101,41 @@ describe('что вырастает', () => {
     // Туман отступил до реки: среди ближайших свободных мест есть и речные, и дальние.
     let v = emptyValley();
     for (let i = 0; i < 25; i++) v = plantForCompletion(v, timed(5, 'chronicle'), NOW + i, createRng(i))!.valley;
-    const willow = SLOTS[chooseSlot(v, 'willow')!]!;
-    const pine = SLOTS[chooseSlot(v, 'pine')!]!;
+    const willow = SLOTS[chooseSlot(v, { kind: 'willow', size: 'small', seed: 1 })!]!;
+    const pine = SLOTS[chooseSlot(v, { kind: 'pine', size: 'small', seed: 1 })!]!;
     const toRiver = (s: { x: number; y: number }) => Math.abs(s.x - riverX(s.y));
     expect(toRiver(willow)).toBeLessThan(90);
     expect(pine.band).toBe('far');
+  });
+
+  it('новое растение не встаёт вплотную к соседям, пока есть просторные места', () => {
+    let v = emptyValley();
+    for (let i = 0; i < 30; i++) {
+      const r = plantForCompletion(v, timed(i % 3 === 0 ? 30 : 15, i % 2 ? 'chronicle' : 'prep'), NOW + i, createRng(i))!;
+      expect(crowding(v, r.plant, r.plant.slot)).toBeLessThanOrEqual(0);
+      v = r.valley;
+    }
+  });
+
+  it('большие деревья стоят дальше друг от друга, чем маленькие', () => {
+    const grow = (minutes: number) => {
+      let v = emptyValley();
+      for (let i = 0; i < 12; i++) v = plantForCompletion(v, timed(minutes, 'chronicle'), NOW + i, createRng(i))!.valley;
+      return mistFrontier(v);
+    };
+    expect(grow(30)).toBeGreaterThan(grow(5));
+  });
+
+  it('из равных мест выбирает сид: растения одного вида встают по-разному', () => {
+    const v = plantForCompletion(emptyValley(), timed(5), NOW, createRng(1))!.valley;
+    const slots = new Set([1, 2, 3, 4, 5, 6].map((seed) => chooseSlot(v, { kind: 'birch', size: 'small', seed })));
+    expect(slots.size).toBeGreaterThan(1);
+  });
+
+  it('просторных мест нет — растение всё равно садится, и долина заполняется целиком', () => {
+    let v = emptyValley();
+    for (let i = 0; i < CAPACITY; i++) v = plantForCompletion(v, timed(30, 'prep'), NOW + i, createRng(i))!.valley;
+    expect(isDistrictOpen(v)).toBe(true);
   });
 
   it('район полон — растения больше не сажаются', () => {
@@ -240,6 +274,58 @@ describe('семена и редкости', () => {
     expect(plantItem(v, 'apple', NOW, createRng(1))).toBeNull();
     expect(canPlantItem(v, 'fireflies')).toBe(true);
     expect(plantItem(v, 'unknown', NOW, createRng(1))).toBeNull();
+  });
+});
+
+describe('пересадка', () => {
+  function grown(n: number): ValleyState {
+    let v = emptyValley();
+    for (let i = 0; i < n; i++) v = plantForCompletion(v, timed(15, 'chronicle'), NOW + i, createRng(i))!.valley;
+    return v;
+  }
+
+  it('растение пересаживается на свободное место в открытой части', () => {
+    const v = grown(10);
+    const p = v.plants[0]!;
+    const spots = moveSpots(v, p.id);
+    const taken = new Set(v.plants.map((q) => q.slot));
+    expect(spots.length).toBeGreaterThan(0);
+    for (const s of spots) {
+      expect(taken.has(s.spot)).toBe(false);
+      expect(s.x).toBeLessThan(mistFrontier(v));
+    }
+    const moved = moveObject(v, p.id, spots[0]!.spot)!;
+    expect(moved.plants.find((q) => q.id === p.id)).toMatchObject({ ...p, slot: spots[0]!.spot });
+    expect(moved.plants).toHaveLength(v.plants.length);
+    // Занятое место и место в тумане не подходят.
+    expect(moveObject(v, p.id, v.plants[1]!.slot)).toBeNull();
+    expect(moveObject(v, 'нет такого', spots[0]!.spot)).toBeNull();
+  });
+
+  it('пересадили крайнее растение к лагерю — туман назад не наползает', () => {
+    const v = grown(20);
+    const edge = mistFrontier(v);
+    const far = v.plants.reduce((a, b) => (SLOTS[a.slot]!.x > SLOTS[b.slot]!.x ? a : b));
+    const near = moveSpots(v, far.id).reduce((a, b) => (a.x < b.x ? a : b));
+    const moved = moveObject(v, far.id, near.spot)!;
+    expect(mistFrontier(moved)).toBe(edge);
+  });
+
+  it('олень переходит на свободное место у воды, светлячки — на свободное место светлячков, радуга стоит', () => {
+    let v = grown(10);
+    v = plantItem(v, 'deer', NOW, createRng(1))!.valley;
+    v = plantItem(v, 'rainbow', NOW, createRng(2))!.valley;
+    v = plantItem(v, 'fireflies', NOW, createRng(3))!.valley;
+    const [deer, rainbow, flies] = v.decor;
+    expect(moveSpots(v, deer!.id).map((s) => s.spot)).toEqual([1, 2]);
+    expect(moveObject(v, deer!.id, 2)!.decor[0]!.anchor).toBe(2);
+    expect(moveSpots(v, rainbow!.id)).toEqual([]);
+    const fly = moveSpots(v, flies!.id);
+    expect(fly.map((s) => s.spot)).not.toContain(flies!.anchor);
+    for (const s of fly) expect(s.x).toBeLessThan(mistFrontier(v));
+    // Пересаживать некуда — в метках объекта нет.
+    expect(movables(v).map((o) => o.id)).not.toContain(rainbow!.id);
+    expect(movables(v).map((o) => o.id)).toContain(deer!.id);
   });
 });
 

@@ -111,11 +111,23 @@ export interface SceneProps {
 
 const NO_BOSSES: readonly Boss[] = [];
 
-/** Место, которое можно выбрать: номер и точка на земле. */
+/** Место, которое можно выбрать: номер и точка на земле. label — для чтения с экрана (без него — «Место N»). */
 export interface PickSpot {
   id: number;
   x: number;
   y: number;
+  label?: string;
+}
+
+/**
+ * Выбор на картине: места кружками, нажатие — в onPick (id — номер места).
+ * objects — это метки у того, что можно пересадить, а не свободные места; from — что пересаживают сейчас.
+ */
+export interface ScenePick {
+  spots: readonly PickSpot[];
+  onPick: (id: number) => void;
+  objects?: boolean;
+  from?: { x: number; y: number };
 }
 
 /** Куда можно поставить предмет из запаса: места растений семени и саженцу, места светлячков — светлячкам. */
@@ -180,8 +192,8 @@ export function ValleyScene({
   pick,
 }: SceneProps & {
   style?: Record<string, string>;
-  /** Выбор места для семени, саженца или светлячков: места кружками, нажатие — сюда. id — номер места. */
-  pick?: { spots: readonly PickSpot[]; onPick: (id: number) => void };
+  /** Выбор места для семени, саженца, светлячков или того, что пересаживают; или выбор, что пересадить. */
+  pick?: ScenePick;
 }) {
   const scene = useMemo(() => sceneOf(valley, bosses), [valley, bosses]);
 
@@ -321,6 +333,17 @@ export function ValleyScene({
 
       {pick && (
         <g class="valley__pick">
+          {pick.from && (
+            // Что пересаживают: золотое кольцо у основания, не нажимается.
+            <circle
+              cx={pick.from.x}
+              cy={pick.from.y}
+              r={5.5 * depthScale(pick.from.y)}
+              fill="none"
+              stroke={PALETTE.gold}
+              stroke-width="1.6"
+            />
+          )}
           {pick.spots.map((s) => {
             const k = depthScale(s.y);
             return (
@@ -329,13 +352,20 @@ export function ValleyScene({
                 class="pick-spot"
                 transform={`translate(${s.x} ${s.y})`}
                 role="button"
-                aria-label={`Место ${s.id + 1}`}
+                aria-label={s.label ?? `Место ${s.id + 1}`}
                 onClick={() => pick.onPick(s.id)}
               >
                 {/* Зона нажатия больше видимого кружка. */}
                 <circle r={11 * k} fill="transparent" />
-                <circle class="pick-spot__ring" r={4.5 * k} fill={PALETTE.paper} fill-opacity="0.55" stroke={PALETTE.paper} stroke-width="1.2" />
-                <circle r={1.4 * k} fill={PALETTE.barkDark} opacity="0.6" />
+                {pick.objects ? (
+                  // Метка у того, что можно пересадить: золотое кольцо у основания.
+                  <circle class="pick-spot__ring" r={5.5 * k} fill={PALETTE.gold} fill-opacity="0.25" stroke={PALETTE.gold} stroke-width="1.4" />
+                ) : (
+                  <>
+                    <circle class="pick-spot__ring" r={4.5 * k} fill={PALETTE.paper} fill-opacity="0.55" stroke={PALETTE.paper} stroke-width="1.2" />
+                    <circle r={1.4 * k} fill={PALETTE.barkDark} opacity="0.6" />
+                  </>
+                )}
               </g>
             );
           })}

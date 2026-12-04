@@ -36,6 +36,7 @@ import {
   LANDMARK_SITES,
   landmarkHalfWidth,
   MIST_START_X,
+  PLANT_REACH,
   riverX,
   slotsUnder,
   slotsUnderGarden,
@@ -138,16 +139,51 @@ function slotScore(kind: PlantKind, slot: number): number {
   return score;
 }
 
+/** Растение, которому ищут место: вид, размер, сид; id — если оно уже растёт в долине (себе оно не сосед). */
+export type PlantToPlace = Pick<ValleyPlant, 'kind' | 'size' | 'seed'> & { id?: string };
+
+/** Размах растения в стороны на этом месте, в единицах мира. */
+function reach(kind: PlantKind, size: PlantSize, slot: number): number {
+  return PLANT_REACH[kind][size] * depthScale(SLOTS[slot]!.y);
+}
+
 /**
- * Место для нового растения: из нескольких ближайших свободных мест (по порядку открытия) — самое подходящее.
+ * Насколько растению на этом месте тесно: на сколько единиц мира ближе, чем нужно, стоит самый тесный сосед.
+ * 0 и меньше — просторно. Нужное расстояние — сумма размахов обоих (BALANCE.valley.spacing), и чем больше
+ * разница глубины, тем оно меньше (BALANCE.valley.spacingDepth).
+ */
+export function crowding(v: ValleyState, plant: PlantToPlace, slot: number): number {
+  const s = SLOTS[slot]!;
+  const own = reach(plant.kind, plant.size, slot);
+  let worst = -Infinity;
+  for (const p of v.plants) {
+    if (p.id === plant.id) continue;
+    const o = SLOTS[p.slot];
+    if (!o) continue;
+    const depth = Math.max(0, 1 - Math.abs(o.y - s.y) / BALANCE.valley.spacingDepth);
+    const need = (own + reach(p.kind, p.size, p.slot)) * BALANCE.valley.spacing * depth;
+    worst = Math.max(worst, need - Math.abs(o.x - s.x));
+  }
+  return worst;
+}
+
+/**
+ * Место для растения. Из нескольких ближайших свободных мест (по порядку открытия), где оно не теснит соседей,
+ * — самое подходящее по слою; из равных выбирает сид. Просторных мест не осталось — самое просторное из свободных.
  * null — район полон.
  */
-export function chooseSlot(v: ValleyState, kind: PlantKind): number | null {
-  const candidates = freeSlots(v).slice(0, BALANCE.valley.slotChoice);
-  if (candidates.length === 0) return null;
-  let best = candidates[0]!;
-  for (const c of candidates) if (slotScore(kind, c) > slotScore(kind, best)) best = c;
-  return best;
+export function chooseSlot(v: ValleyState, plant: PlantToPlace): number | null {
+  const free = freeSlots(v);
+  if (free.length === 0) return null;
+  const roomy = free.filter((i) => crowding(v, plant, i) <= 0).slice(0, BALANCE.valley.slotChoice);
+  if (roomy.length === 0) {
+    let best = free[0]!;
+    for (const i of free) if (crowding(v, plant, i) < crowding(v, plant, best)) best = i;
+    return best;
+  }
+  const top = Math.max(...roomy.map((i) => slotScore(plant.kind, i)));
+  const tied = roomy.filter((i) => slotScore(plant.kind, i) === top);
+  return tied[plant.seed % tied.length]!;
 }
 
 function newSeed(rng: Rng): number {
@@ -178,9 +214,10 @@ function addPlant(
   rng: Rng,
   extra: { branch?: Branch; id?: string; slot?: number } = {},
 ): { valley: ValleyState; plant: ValleyPlant } | null {
-  const slot = extra.slot ?? chooseSlot(v, kind);
+  const seed = newSeed(rng);
+  const slot = extra.slot ?? chooseSlot(v, { kind, size, seed });
   if (slot === null) return null;
-  const plant: ValleyPlant = { id: extra.id ?? `plant-${now}-${slot}`, kind, size, slot, seed: newSeed(rng), plantedAt: now };
+  const plant: ValleyPlant = { id: extra.id ?? `plant-${now}-${slot}`, kind, size, slot, seed, plantedAt: now };
   if (extra.branch) plant.branch = extra.branch;
   return { valley: { ...v, plants: [...v.plants, plant] }, plant };
 }
@@ -300,7 +337,7 @@ export function valleyFromXp(xp: BranchXp, rng: Rng): ValleyState {
 /** Граница тумана (мировой x): всё левее открыто. Район полон — тумана нет. */
 export function mistFrontier(v: ValleyState): number {
   if (isDistrictOpen(v)) return WORLD.width + 200;
-  let x = MIST_START_X;
+  let x = Math.max(MIST_START_X, v.openedTo ?? 0);
   for (const p of v.plants) x = Math.max(x, SLOTS[p.slot]!.x + 36);
   // Сооружение босса стоит на открытой земле, под своим туманом: общий туман за ним.
   for (const l of v.landmarks) {
@@ -373,7 +410,7 @@ function moveFromGarden(v: ValleyState, site: GardenSite): ValleyState {
   let out = v;
   for (const p of v.plants) {
     if (!under.has(p.slot)) continue;
-    const slot = chooseSlot(out, p.kind);
+    const slot = chooseSlot(out, p);
     if (slot === null) break;
     out = { ...out, plants: out.plants.map((q) => (q.id === p.id ? { ...q, slot } : q)) };
   }
@@ -408,6 +445,105 @@ export function syncBossPlaces(v: ValleyState, bosses: readonly Boss[]): ValleyS
     }
   }
   return out;
+}
+
+// Пересадка. Решение пользователя (04.12.2026): пересадить можно всё заработанное в долине — растения, оленя,
+// светлячков, сооружения и места боссов. Радуга одна, над рекой; вещи лагеря стоят у костра — их не двигают.
+
+/** Что стоит в долине и что с ним можно сделать. id — у растения и редкости свой, у сооружения и места — босса. */
+export interface ValleyObjectRef {
+  id: string;
+  type: 'plant' | 'decor' | 'landmark' | 'garden';
+}
+
+/** Место, куда можно пересадить: номер в списке мест этого вида объектов и точка на земле. */
+export interface MoveSpot {
+  spot: number;
+  x: number;
+  y: number;
+}
+
+function findObject(v: ValleyState, id: string): ValleyObjectRef | null {
+  if (v.plants.some((p) => p.id === id)) return { id, type: 'plant' };
+  if (v.decor.some((d) => d.id === id)) return { id, type: 'decor' };
+  if (v.landmarks.some((l) => l.bossId === id)) return { id, type: 'landmark' };
+  if (v.gardens.some((g) => g.bossId === id)) return { id, type: 'garden' };
+  return null;
+}
+
+/**
+ * Куда можно пересадить объект: свободные места его вида в открытой части долины, по правилам, по которым
+ * он встал бы туда сам. Растению — свободные места растений; оленю — свободные места у воды; светлячкам —
+ * свободные места светлячков; сооружению и месту босса — свободные места, где они не налезают на другие.
+ * Пусто — пересаживать некуда (или объект нельзя пересадить: радуга).
+ */
+export function moveSpots(v: ValleyState, id: string): MoveSpot[] {
+  const edge = mistFrontier(v) - 20;
+  const ref = findObject(v, id);
+  const at = (list: readonly { x: number; y: number }[]) => list.map((s, spot) => ({ spot, x: s.x, y: s.y }));
+  switch (ref?.type) {
+    case 'plant':
+      return freeSlots(v)
+        .filter((i) => SLOTS[i]!.x < edge)
+        .map((i) => ({ spot: i, x: SLOTS[i]!.x, y: SLOTS[i]!.y }));
+    case 'decor': {
+      const d = v.decor.find((x) => x.id === id)!;
+      if (d.kind === 'rainbow') return [];
+      const anchors = DECOR_ANCHORS[d.kind];
+      const taken = new Set(v.decor.filter((x) => x.kind === d.kind).map((x) => x.anchor % anchors.length));
+      // Места оленя все у воды, открыты с самого начала.
+      return at(anchors).filter((s) => !taken.has(s.spot) && (d.kind === 'deer' || s.x < edge));
+    }
+    case 'landmark':
+      return at(LANDMARK_SITES).filter(
+        (s) => s.x < edge && !v.landmarks.some((l) => l.site === s.spot) && !v.gardens.some((g) => gardenBlocksLandmark(g.site, s.spot)),
+      );
+    case 'garden':
+      return at(GARDEN_SITES).filter(
+        (s) =>
+          s.x < edge &&
+          // На своё же место не пересаживают, а с соседним своё прежнее не спорит: оно освободится.
+          !v.gardens.some((g) => g.site === s.spot || (g.bossId !== id && gardensOverlap(g.site, s.spot))) &&
+          !v.landmarks.some((l) => gardenBlocksLandmark(s.spot, l.site)),
+      );
+    default:
+      return [];
+  }
+}
+
+/**
+ * Что в долине можно пересадить прямо сейчас (есть хоть одно место) и где оно стоит: для меток на рисунке.
+ * Сооружения и места — только боссов из списка (в рисунке их нет без босса).
+ */
+export function movables(v: ValleyState, bosses: readonly Boss[] = []): (ValleyObjectRef & { x: number; y: number })[] {
+  const scene = sceneOf(v, bosses);
+  const all = [
+    ...scene.plants.map((p) => ({ id: p.id, type: 'plant' as const, x: p.x, y: p.y })),
+    ...scene.decor.map((d) => ({ id: d.id, type: 'decor' as const, x: d.x, y: d.y })),
+    ...scene.landmarks.map((l) => ({ id: l.bossId, type: 'landmark' as const, x: l.x, y: l.y })),
+    ...scene.gardens.map((g) => ({ id: g.bossId, type: 'garden' as const, x: g.x, y: g.y })),
+  ];
+  return all.filter((o) => moveSpots(v, o.id).length > 0);
+}
+
+/**
+ * Пересаживает объект на место spot из moveSpots. Растения с нового места бесконечного босса пересаживаются сами,
+ * как при его появлении. Туман назад не наползает (openedTo). null — объекта нет или место не подходит.
+ */
+export function moveObject(v: ValleyState, id: string, spot: number): ValleyState | null {
+  const ref = findObject(v, id);
+  if (!ref || !moveSpots(v, id).some((s) => s.spot === spot)) return null;
+  const out: ValleyState = { ...v, openedTo: Math.max(v.openedTo ?? 0, mistFrontier(v)) };
+  switch (ref.type) {
+    case 'plant':
+      return { ...out, plants: v.plants.map((p) => (p.id === id ? { ...p, slot: spot } : p)) };
+    case 'decor':
+      return { ...out, decor: v.decor.map((d) => (d.id === id ? { ...d, anchor: spot } : d)) };
+    case 'landmark':
+      return { ...out, landmarks: v.landmarks.map((l) => (l.bossId === id ? { ...l, site: spot } : l)) };
+    case 'garden':
+      return moveFromGarden({ ...out, gardens: v.gardens.map((g) => (g.bossId === id ? { ...g, site: spot } : g)) }, GARDEN_SITES[spot]!);
+  }
 }
 
 /** Где в долине сооружение босса. undefined — не стоит (отпущен, бесконечный или все места заняты). */

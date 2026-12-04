@@ -12,6 +12,8 @@ import {
   gardenSite,
   isDistrictOpen,
   mistFrontier,
+  moveObject,
+  moveSpots,
   plantChoices,
   plantForCompletion,
   sceneOf,
@@ -243,6 +245,27 @@ describe('долина вокруг места', () => {
   it('без боссов мест в картине нет', () => {
     const v = syncBossPlaces(emptyValley(), [endless()]);
     expect(sceneOf(v).gardens).toEqual([]);
+  });
+});
+
+describe('пересадка места', () => {
+  it('на свободное открытое место, не налезая на другие; растения с нового пятна уходят на свободные места', () => {
+    const a = endless();
+    const b = endless();
+    const v = syncBossPlaces(grow(emptyValley(), 60), [a, b]);
+    const spots = moveSpots(v, a.id);
+    expect(spots.length).toBeGreaterThan(0);
+    const other = v.gardens.find((g) => g.bossId === b.id)!.site;
+    for (const s of spots) {
+      expect(s.spot === other || gardensOverlap(other, s.spot)).toBe(false);
+      expect(s.x).toBeLessThan(mistFrontier(v));
+    }
+    const to = spots[0]!.spot;
+    const moved = moveObject(v, a.id, to)!;
+    expect(gardenSite(moved, a.id)).toEqual(GARDEN_SITES[to]);
+    const under = new Set(slotsUnderGarden(GARDEN_SITES[to]!));
+    for (const p of moved.plants) expect(under.has(p.slot)).toBe(false);
+    expect(moved.plants).toHaveLength(v.plants.length);
   });
 });
 

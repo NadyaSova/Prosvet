@@ -10,14 +10,25 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Feather } from '../logic/pigeons';
 import type { FireLevel } from '../logic/streak';
-import { canPlantItem, choosesSpot, districtCapacity, isPlantItem, sceneOf } from '../logic/valley';
+import {
+  canPlantItem,
+  choosesSpot,
+  districtCapacity,
+  isPlantItem,
+  movables,
+  moveSpots,
+  sceneOf,
+  type ValleyObjectRef,
+} from '../logic/valley';
 import { VIEW_WIDTH, WORLD } from '../logic/valley-district';
 import type { Boss, PlantKind, ValleyState } from '../model/types';
 import { BackBar } from './common';
 import { plural } from './format';
-import { plantName } from './labels';
+import { plantName, valleyObjectName } from './labels';
+import { GARDEN_NAMES } from './valley/garden-art';
+import { LANDMARK_NAMES } from './valley/landmark-art';
 import { PlantRow } from './valley/PlantRow';
-import { focusOf, pickSpots, SCENE_HEIGHT, ValleyScene } from './valley/ValleyView';
+import { focusOf, pickSpots, SCENE_HEIGHT, ValleyScene, type ScenePick } from './valley/ValleyView';
 
 interface Props {
   valley: ValleyState;
@@ -36,6 +47,19 @@ interface Props {
   onPlantAt: (item: string, slot: number) => void;
   /** Открыть экран сразу в выборе места для этого семени (кнопка «Посадить» на главном экране и в лавке). */
   choosing?: string;
+  /** Пересадить растение, редкость, сооружение или место босса (id из movables) на место spot из moveSpots. */
+  onMove: (id: string, spot: number) => void;
+}
+
+/** Как назвать то, что пересаживают: «дуб», «олень у воды», «ветряная мельница». */
+function objectName(o: ValleyObjectRef, valley: ValleyState, bosses: readonly Boss[]): string {
+  if (o.type === 'plant' || o.type === 'decor') {
+    const x = valley.plants.find((p) => p.id === o.id) ?? valley.decor.find((d) => d.id === o.id);
+    return x ? valleyObjectName(x) : '';
+  }
+  const place = bosses.find((b) => b.id === o.id)?.place;
+  const name = o.type === 'landmark' ? place?.landmark && LANDMARK_NAMES[place.landmark] : place?.garden && GARDEN_NAMES[place.garden];
+  return name ? name.toLowerCase() : '';
 }
 
 /** Шаг кнопок «+» и «−». */
@@ -63,11 +87,13 @@ function useTurned(): boolean {
   return turned;
 }
 
-export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh, inventory, onPlant, onPlantAt, choosing }: Props) {
+export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh, inventory, onPlant, onPlantAt, choosing, onMove }: Props) {
   // Семя или саженец, которому выбирают место; null — просто смотрим.
   const [item, setItem] = useState<string | null>(() =>
     choosing && inventory.includes(choosing) && canPlantItem(valley, choosing) ? choosing : null,
   );
+  // Пересадка: null — нет; id null — выбирают, что пересадить; id — выбирают, куда.
+  const [moving, setMoving] = useState<{ id: string | null } | null>(null);
   const turned = useTurned();
   const turnedRef = useRef(turned);
   turnedRef.current = turned;
@@ -279,6 +305,31 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     setItem(null);
   }
 
+  // Пересадка. Пока сажают из запаса, пересадки нет.
+  const canMove = useMemo(() => movables(valley, bosses), [valley, bosses]);
+  const movingNow = choosingNow ? null : moving;
+  const target = movingNow?.id ? (canMove.find((o) => o.id === movingNow.id) ?? null) : null;
+  const targetName = target ? objectName(target, valley, bosses) : '';
+  let pick: ScenePick | undefined;
+  if (choosingNow) {
+    pick = { spots, onPick: pickSlot };
+  } else if (target) {
+    pick = {
+      spots: moveSpots(valley, target.id).map((s) => ({ id: s.spot, x: s.x, y: s.y })),
+      from: target,
+      onPick: (spot) => {
+        onMove(target.id, spot);
+        setMoving(null);
+      },
+    };
+  } else if (movingNow) {
+    pick = {
+      spots: canMove.map((o, i) => ({ id: i, x: o.x, y: o.y, label: objectName(o, valley, bosses) })),
+      objects: true,
+      onPick: (i) => setMoving({ id: canMove[i]!.id }),
+    };
+  }
+
   return (
     <main class={turned ? 'screen valley-screen valley-screen--turn' : 'screen valley-screen'}>
       <BackBar title="Долина">{zoom}</BackBar>
@@ -309,6 +360,22 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
               Отмена
             </button>
           </div>
+        ) : movingNow ? (
+          <div class="choose-bar">
+            <p class="small valley-screen__note">
+              {target
+                ? `Куда ${target.type === 'plant' ? 'пересадить' : 'перенести'}: ${targetName}? Нажми на светлый кружок.`
+                : 'Что пересадить? Нажми на золотой кружок у растения, редкости или сооружения.'}
+            </p>
+            {target && (
+              <button type="button" class="link-button" onClick={() => setMoving({ id: null })}>
+                Другое
+              </button>
+            )}
+            <button type="button" class="link-button" onClick={() => setMoving(null)}>
+              Отмена
+            </button>
+          </div>
         ) : (
           <>
             <p class="muted small valley-screen__note">
@@ -316,6 +383,11 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
               пальцами или кнопками.
             </p>
             <PlantRow valley={valley} inventory={inventory} onPlant={onPlant} onChoose={setItem} />
+            {canMove.length > 0 && (
+              <button type="button" class="link-button" onClick={() => setMoving({ id: null })}>
+                Пересадить
+              </button>
+            )}
           </>
         )}
       </div>
@@ -329,7 +401,7 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
             cloakStage={cloakStage}
             fresh={fresh}
             style={{ width: `${WORLD.width * scale}px`, height: `${SCENE_HEIGHT * scale}px` }}
-            pick={choosingNow ? { spots, onPick: pickSlot } : undefined}
+            pick={pick}
           />
         )}
       </div>

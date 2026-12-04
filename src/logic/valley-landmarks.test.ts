@@ -14,6 +14,8 @@ import {
   isDistrictOpen,
   landmarkSite,
   mistFrontier,
+  moveObject,
+  moveSpots,
   plantChoices,
   plantForCompletion,
   sceneOf,
@@ -148,7 +150,7 @@ describe('долина вокруг сооружения', () => {
       expect(blocked.has(r.plant.slot)).toBe(false);
       x = r.valley;
     }
-    expect(chooseSlot(x, 'oak')).toBeNull();
+    expect(chooseSlot(x, { kind: 'oak', size: 'medium', seed: 1 })).toBeNull();
     expect(isDistrictOpen(x)).toBe(true);
     expect(x.plants.length).toBe(CAPACITY - blocked.size);
     expect(districtCapacity(x)).toBe(CAPACITY - blocked.size);
@@ -181,6 +183,25 @@ describe('долина вокруг сооружения', () => {
 
   it('места сооружений — не места растений из списка SLOTS', () => {
     for (const s of LANDMARK_SITES) expect(SLOTS.some((p) => p.x === s.x && p.y === s.y)).toBe(false);
+  });
+});
+
+describe('пересадка сооружения', () => {
+  it('на свободное открытое место; прежние места растений освобождаются, туман не наползает', () => {
+    const b = finite();
+    const v = syncBossPlaces(grow(emptyValley(), 40), [b]);
+    const from = v.landmarks[0]!.site;
+    const spots = moveSpots(v, b.id);
+    expect(spots.length).toBeGreaterThan(0);
+    for (const s of spots) {
+      expect(s.spot).not.toBe(from);
+      expect(s.x).toBeLessThan(mistFrontier(v));
+    }
+    const moved = moveObject(v, b.id, spots[0]!.spot)!;
+    expect(moved.landmarks).toEqual([{ bossId: b.id, site: spots[0]!.spot }]);
+    for (const i of slotsUnder(LANDMARK_SITES[from]!)) expect(blockedSlots(moved).has(i)).toBe(slotsUnder(LANDMARK_SITES[spots[0]!.spot]!).includes(i));
+    expect(mistFrontier(moved)).toBeGreaterThanOrEqual(mistFrontier(v));
+    expect(normalizeValley(JSON.parse(JSON.stringify(moved)))?.openedTo).toBe(moved.openedTo);
   });
 });
 
