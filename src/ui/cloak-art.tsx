@@ -30,8 +30,7 @@ const STAGES: CloakShape[] = [
 export const HEROINE = {
   hair: '#e3c48a',
   hairLine: '#bf9a5a',
-  bun: '#cfa968',
-  ribbon: '#b9473d',
+  hairTie: '#b9473d',
   cloak: '#cdbfa8',
   cloakLine: '#a8977c',
   collar: PALETTE.goldBright,
@@ -142,10 +141,42 @@ export function CloakArt({ feathers, stage, class: className }: { feathers: read
         />
       )}
 
-      {/* голова: волосы с пучком */}
-      <circle cx={CX} cy="44" r="17" fill={HEROINE.hair} stroke={HEROINE.hairLine} stroke-width="1" />
-      <circle cx={CX} cy="25" r="8" fill={HEROINE.bun} stroke={HEROINE.hairLine} stroke-width="1" />
-      <path d={`M${CX - 8} 30 Q${CX} 34 ${CX + 8} 30`} stroke={HEROINE.ribbon} stroke-width="2.5" fill="none" stroke-linecap="round" />
+      <g transform={`translate(${CX} 44)`}>
+        <HeroineHead />
+      </g>
     </svg>
+  );
+}
+
+/**
+ * Голова со спины, центр в (0, 0), радиус 17 — в координатах плаща голубятни.
+ * Волосы зачёсаны назад и собраны резинкой у нижнего края головы в низкий хвост: он спускается вниз
+ * и ложится на правое плечо, кончик подкручен.
+ * Странница у костра рисует ту же голову, уменьшенную (src/ui/valley/wanderer-art.tsx).
+ */
+export function HeroineHead() {
+  return (
+    <g>
+      <circle cx="0" cy="0" r="17" fill={HEROINE.hair} stroke={HEROINE.hairLine} stroke-width="1" />
+      {/* пряди зачёсаны к резинке */}
+      <path
+        d="M-15 -8 Q-12 8 -3 13 M15 -8 Q12 8 4 13 M0 -16 Q-1 0 0 12"
+        stroke={HEROINE.hairLine}
+        stroke-width="0.9"
+        fill="none"
+        stroke-linecap="round"
+        opacity="0.8"
+      />
+      <path
+        d="M-4 15 C-5 22 2 28 10 31 C16 34 20 39 22 45 C26 38 25 30 20 26 C14 22 7 22 4 15.5 Z"
+        fill={HEROINE.hair}
+        stroke={HEROINE.hairLine}
+        stroke-width="1"
+        stroke-linejoin="round"
+      />
+      <path d="M0.5 21 C2 26 12 28 20 37"stroke={HEROINE.hairLine} stroke-width="0.8" fill="none" stroke-linecap="round" opacity="0.8" />
+      {/* резинка горизонтально, у основания хвоста — там, где он выходит из-под головы */}
+      <path d="M-4.6 15.6 Q0.2 17.2 5 15.6" stroke={HEROINE.hairTie} stroke-width="2.8" fill="none" stroke-linecap="round" />
+    </g>
   );
 }

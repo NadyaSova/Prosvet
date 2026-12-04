@@ -5,7 +5,7 @@
 
 import type { Feather } from '../../logic/pigeons';
 import { createRng, shuffled } from '../../logic/rng';
-import { hashSeed, HEROINE } from '../cloak-art';
+import { hashSeed, HEROINE, HeroineHead } from '../cloak-art';
 import { FeatherShape } from '../pigeon-art';
 import { PALETTE } from '../palette';
 
@@ -87,10 +87,10 @@ export function WandererArt({ feathers, stage, x, y }: { feathers: readonly Feat
           opacity="0.85"
         />
       )}
-      {/* Голова чуть повёрнута к огню (он справа). */}
-      <circle cx="0.6" cy="-32.5" r="6" fill={HEROINE.hair} stroke={HEROINE.hairLine} stroke-width="0.5" />
-      <circle cx="0.9" cy="-39.6" r="2.9" fill={HEROINE.bun} stroke={HEROINE.hairLine} stroke-width="0.5" />
-      <path d="M-2.2 -37.2 Q0.8 -35.6 3.8 -37.2" stroke={HEROINE.ribbon} stroke-width="1.1" fill="none" stroke-linecap="round" />
+      {/* Голова — та же, что в голубятне, уменьшенная; чуть сдвинута к огню (он справа). */}
+      <g transform="translate(0.6 -32.5) scale(0.353)">
+        <HeroineHead />
+      </g>
     </g>
   );
 }
