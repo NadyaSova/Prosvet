@@ -46,6 +46,17 @@ export const BRANCH_NAMES: Record<Branch, string> = {
   craft: 'Ремесло',
 };
 
+/** Ветка в родительном падеже: «Опыт Охоты». */
+export const BRANCH_GENITIVE: Record<Branch, string> = {
+  chronicle: 'Летописи',
+  scouting: 'Разведки',
+  hunt: 'Охоты',
+  call: 'Зова',
+  threads: 'Нитей',
+  prep: 'Подготовки',
+  craft: 'Ремесла',
+};
+
 /** Предметы в запасе: семена из карты добычи и саженцы из лавки, редкий декор (BALANCE.loot, BALANCE.shop). */
 export const ITEM_NAMES: Record<string, string> = {
   rowan: 'Семя рябины',
@@ -109,6 +120,35 @@ export const GOOD_LABELS: Record<GoodId, { name: string; note: string }> = {
 
 export function goodLabel(good: Good): { name: string; note: string } {
   return GOOD_LABELS[good.id as GoodId] ?? { name: good.id, note: '' };
+}
+
+/** Товар в винительном падеже, со строчной: «Хватит на рябину». */
+const GOOD_ACCUSATIVE: Record<GoodId, string> = {
+  flowers: 'цветы',
+  sunflower: 'подсолнухи',
+  lilac: 'сирень',
+  rowan: 'рябину',
+  apple: 'яблоню',
+  fireflies: 'светлячков',
+  deer: 'оленя у воды',
+  rainbow: 'радугу над рекой',
+  lantern: 'фонарь',
+  kettle: 'котелок',
+  tent: 'палатку',
+};
+
+export function goodAccusative(good: Good): string {
+  return GOOD_ACCUSATIVE[good.id as GoodId] ?? goodLabel(good).name;
+}
+
+/** Порядковые числительные мужского рода (вид, уровень) от 1 до 12: «Пятый вид из двенадцати». */
+const ORDINALS = [
+  'первый', 'второй', 'третий', 'четвёртый', 'пятый', 'шестой',
+  'седьмой', 'восьмой', 'девятый', 'десятый', 'одиннадцатый', 'двенадцатый',
+] as const;
+
+export function ordinal(n: number): string {
+  return ORDINALS[n - 1] ?? `${n}-й`;
 }
 
 /** Элементы места бесконечного босса: одна, две, пять (рыбка, рыбки, рыбок). */

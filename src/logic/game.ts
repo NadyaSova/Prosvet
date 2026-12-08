@@ -122,7 +122,7 @@ export interface StreakNews {
 }
 
 /** Множитель награды задания (BALANCE.tasks.rewardFactor); у остальных заданий — нет. */
-function rewardFactor(templateId: string): number | undefined {
+export function rewardFactor(templateId: string): number | undefined {
   return BALANCE.tasks.rewardFactor[templateId];
 }
 

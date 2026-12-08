@@ -47,7 +47,8 @@ export interface RewardReport {
   comeback: boolean;
 }
 
-function baseReward(c: Completion): { xp: number; gold: number; stars: number } {
+/** Опыт, золото и звёзды за само задание — без уровней, серии и карты добычи. */
+export function baseReward(c: Completion): { xp: number; gold: number; stars: number } {
   if (c.kind === 'timed') {
     const round = c.full ? Math.round : Math.floor;
     const factor = c.factor ?? 1;

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { GameState, StreakNews } from '../logic/game';
 import type { Feather } from '../logic/pigeons';
 import { rerollAvailable } from '../logic/game';
+import { previewReward } from '../logic/preview';
 import { levelInfo, titleFor, totalXp } from '../logic/progression';
 import { viewStreak } from '../logic/streak';
 import { dayOf } from '../logic/time';
@@ -98,6 +99,7 @@ export function MainScreen({
   const noteId = noteRoute(useRoute());
   const note = noteId === null ? undefined : byId.get(noteId);
   const openNote = (t: TaskTemplate) => go(`note/${encodeURIComponent(t.id)}`);
+  const rewardOf = (t: TaskTemplate) => previewReward(t, player, game.valley);
 
   return (
     <main class="screen home">
@@ -201,7 +203,7 @@ export function MainScreen({
         <div class="board__plank" ref={plankRef}>
           {board.length === 0 && <p class="board__empty">Все задания скрыты. Включи хотя бы несколько в настройках.</p>}
           {board.map((t) => (
-            <TaskCard key={t.id} task={t} onOpen={() => openNote(t)} />
+            <TaskCard key={t.id} task={t} reward={rewardOf(t)} onOpen={() => openNote(t)} />
           ))}
           {board.length > 0 && <Ladybug plankRef={plankRef} notes={board.map((t) => t.id).join(' ')} />}
           {/* Круглые кнопки внизу доски: своё задание и смена заданий. Если сегодня уже меняла, нажатие объясняет, почему нельзя. */}
@@ -232,7 +234,7 @@ export function MainScreen({
         {tiny ? (
           <div class={`board__tuck board__tuck--open task--${tiny.branch}`}>
             <div class="board__tuck-label small">Совсем немного — и уже засчитано:</div>
-            <TaskCard task={tiny} onOpen={() => openNote(tiny)}>
+            <TaskCard task={tiny} reward={rewardOf(tiny)} onOpen={() => openNote(tiny)}>
               <span class="board__tuck-links">
                 <button type="button" class="link-button task__other" onClick={() => setTiny(pickTiny(tiny.id) ?? null)}>
                   Другое
@@ -253,7 +255,7 @@ export function MainScreen({
 
       <SectionTiles bosses={bosses.filter((b) => b.status === 'active').length}pigeonsInFlight={pigeonsInFlight} coupons={coupons} />
 
-      {note && <TaskNote task={note} valley={game.valley} onStart={onStart} />}
+      {note && <TaskNote task={note} reward={rewardOf(note)} onStart={onStart} />}
     </main>
   );
 }

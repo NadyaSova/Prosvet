@@ -67,6 +67,7 @@
   /* Подложка полосы опыта и таймера, разделители строк, затемнение под окнами. */
   --color-track: rgba(90, 135, 88, 0.15);
   --color-line: rgba(63, 58, 52, 0.08);
+  --color-rule: rgba(63, 58, 52, 0.28); /* пунктир на записке: над наградой */
   --color-overlay: rgba(50, 32, 15, 0.45);
 
   /* Тени: бумага на доске, булавка, окно поверх экрана, выбранная вкладка. */
@@ -1298,6 +1299,42 @@ h2 {
   font-weight: 550;
 }
 
+/* Награда на записке доски — под пунктиром: «+20 [росток] +10 [монета]», пары как в метке бонуса (.bonus-tag__part).
+   Справа — золотой ярлычок, если после задания станет по карману товар Лавки. */
+.task__reward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-5);
+  row-gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-rule);
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+.task__reward-xp {
+  color: var(--branch-ink, var(--color-accent));
+}
+
+.task__reward-gold {
+  color: var(--color-gold-ink);
+}
+
+.goal-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-glow);
+  box-shadow: inset 0 0 0 1.5px var(--color-gold);
+  color: var(--color-gold-ink);
+  font-size: var(--text-xs);
+}
+
 /* «Другое» лежит поверх растянутой кнопки записки и нажимается отдельно. */
 .task__other {
   position: relative;
@@ -1327,6 +1364,9 @@ h2 {
   gap: var(--space-3);
   width: 100%;
   max-width: 380px;
+  /* С наградой записка высокая: на низком экране она листается внутри себя. */
+  max-height: 100%;
+  overflow-y: auto;
   padding: 28px var(--space-6) var(--space-4);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--branch) 10%, var(--color-paper));
@@ -1371,6 +1411,139 @@ h2 {
   width: 54px;
   height: 54px;
   margin-bottom: 2px;
+}
+
+/* Растение ещё в тумане: бледный силуэт, поверх — пряди хмари. */
+.note__window--mist {
+  position: relative;
+}
+
+.note__window--mist::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 18% at 28% 74%, color-mix(in srgb, var(--color-mist) 65%, transparent), transparent 70%),
+    radial-gradient(ellipse 55% 16% at 72% 30%, color-mix(in srgb, var(--color-mist) 55%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+.note__plant--ghost {
+  opacity: 0.45;
+}
+
+.note__grow-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.note__grow-name {
+  font-family: var(--font-head);
+  font-size: var(--title-sm);
+  line-height: 1.25;
+}
+
+/* «Когда отправишь»: опыт ветки и золото — полосы до цели, кусок от задания заштрихован; ниже — растение. */
+.note__gains {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--color-rule);
+}
+
+.note__gains-title {
+  margin: 0;
+  font-size: var(--title-sm);
+  color: var(--branch-ink, var(--color-accent));
+}
+
+.gain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gain__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.gain__head {
+  --icon-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 550;
+}
+
+.gain__goal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 550;
+  text-align: right;
+}
+
+.gain--xp .gain__plus,
+.gain--xp .gain__goal {
+  color: var(--branch-ink, var(--color-accent));
+}
+
+.gain--gold .gain__plus,
+.gain--gold .gain__goal {
+  color: var(--color-gold-ink);
+}
+
+/* Товар, на который ещё не хватит, — обычным текстом, без звезды. */
+.gain--gold .gain__goal--far {
+  color: var(--color-text);
+}
+
+.gain__bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-track);
+  overflow: hidden;
+}
+
+.gain--xp .gain__was {
+  background: var(--branch-ink, var(--color-accent));
+}
+
+.gain--xp .gain__add {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--branch, var(--color-accent)) 75%, transparent) 0 4px,
+    color-mix(in srgb, var(--branch, var(--color-accent)) 30%, transparent) 4px 8px
+  );
+}
+
+.gain--gold .gain__was {
+  background: var(--color-gold);
+}
+
+.gain--gold .gain__add {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-gold) 85%, transparent) 0 4px,
+    color-mix(in srgb, var(--color-gold) 35%, transparent) 4px 8px
+  );
+}
+
+.gain__foot {
+  font-size: var(--text-sm);
+}
+
+.gain__done {
+  color: var(--color-accent);
+  font-weight: 550;
 }
 
 .note__start {

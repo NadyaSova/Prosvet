@@ -2,9 +2,10 @@
 
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import type { RewardPreview } from '../logic/preview';
 import type { TaskTemplate } from '../model/types';
-import { minutesText } from './format';
-import { BRANCH_NAMES } from './labels';
+import { minutesText, plural } from './format';
+import { BRANCH_NAMES, goodAccusative } from './labels';
 import { goHome } from './router';
 
 /**
@@ -111,16 +112,60 @@ export function TaskMeta({ task }: { task: TaskTemplate }) {
 }
 
 /**
- * Задание-записка на доске: название, ветка и время. Нажатие на записку снимает её с доски (onOpen).
- * Кнопка — название, растянутое на всю записку; children (например, «Другое») лежат поверх и нажимаются отдельно.
+ * Награда на записке доски, под пунктиром: «+20 [росток] +10 [монета]», у мероприятия ещё «+1 ★».
+ * Справа — золотой ярлычок «★ Хватит на рябину», если после задания станет по карману товар Лавки.
  */
-export function TaskCard({ task, onOpen, children }: { task: TaskTemplate; onOpen: () => void; children?: ComponentChildren }) {
+export function TaskReward({ reward, branch }: { reward: RewardPreview; branch: TaskTemplate['branch'] }) {
+  const { goal } = reward;
+  return (
+    <div class="task__reward">
+      <span class="bonus-tag__part task__reward-xp">
+        +{reward.xp} <XpIcon branch={branch} />
+      </span>
+      <span class="bonus-tag__part task__reward-gold">
+        +{reward.gold} <GoldIcon />
+      </span>
+      {reward.stars > 0 && (
+        <span class="bonus-tag__part task__reward-gold">
+          +{reward.stars} <span class="wallet__star" aria-hidden="true">★</span>
+          <span class="visually-hidden">{plural(reward.stars, ['звезда', 'звезды', 'звёзд'])}</span>
+        </span>
+      )}
+      {goal?.affordable && (
+        <span class="goal-tag">
+          <span class="wallet__star" aria-hidden="true">
+            ★
+          </span>
+          Хватит на {goodAccusative(goal.good)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Задание-записка на доске: название, ветка и время, под ними — награда (reward). Нажатие на записку снимает её
+ * с доски (onOpen). Кнопка — название, растянутое на всю записку; children (например, «Другое») лежат поверх
+ * и нажимаются отдельно.
+ */
+export function TaskCard({
+  task,
+  reward,
+  onOpen,
+  children,
+}: {
+  task: TaskTemplate;
+  reward?: RewardPreview;
+  onOpen: () => void;
+  children?: ComponentChildren;
+}) {
   return (
     <article class={`task task--${task.branch}`}>
       <button type="button" class="task__open" onClick={onOpen}>
         <span class="task__title">{task.title}</span>
       </button>
       <TaskMeta task={task} />
+      {reward && <TaskReward reward={reward} branch={task.branch} />}
       {children}
     </article>
   );

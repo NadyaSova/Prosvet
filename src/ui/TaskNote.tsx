@@ -1,13 +1,14 @@
 // Записка, снятая с доски (#/note/<id>): крупно посреди экрана, поверх главного.
-// На ней ветка и время, название и что вырастет в долине; «Начать» (или «Записать») и «Вернуть на доску».
+// На ней ветка и время, название, награда («Когда отправишь»: опыт ветки и золото до ближайшей цели, растение
+// в тумане) и «Начать» (или «Записать») и «Вернуть на доску».
 // Системная кнопка «Назад» и нажатие мимо записки тоже возвращают её на доску.
 
+import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
-import type { Completion } from '../logic/rewards';
-import { isDistrictOpen, plantKindFor, plantSize } from '../logic/valley';
-import type { PlantSize, TaskTemplate, ValleyState } from '../model/types';
-import { TaskMeta } from './common';
-import { plantName } from './labels';
+import type { RewardPreview } from '../logic/preview';
+import type { PlantSize, TaskTemplate } from '../model/types';
+import { GoldIcon, TaskMeta, XpIcon } from './common';
+import { BRANCH_GENITIVE, goodLabel, ordinal, plantName } from './labels';
 import { goHome, goHomeThen } from './router';
 import { PlantArt } from './valley/plant-art';
 
@@ -24,20 +25,67 @@ function plantView(low: boolean, size: PlantSize): string {
   return low ? `${-h * 0.7} ${-h * 0.8} ${h * 1.4} ${h * 0.9}` : `${-h * 0.6} ${-h * 1.12} ${h * 1.2} ${h * 1.2}`;
 }
 
-export function TaskNote({ task, valley, onStart }: { task: TaskTemplate; valley: ValleyState; onStart: (t: TaskTemplate) => void }) {
+/** Заголовок блока награды — по тому, чем задание заканчивается. */
+function gainsTitle(task: TaskTemplate): string {
+  if (task.kind === 'instant' && task.instant === 'application') return 'Когда отправишь';
+  if (task.kind === 'instant' && task.instant === 'journal') return 'Когда запишешь';
+  return 'Когда закончишь';
+}
+
+/**
+ * Строка награды с полосой: сверху что и сколько, справа цель; полоса до цели, кусок от задания заштрихован;
+ * под полосой слева «было → станет», справа итог. Полосы нет, если нет цели (max).
+ */
+function GainBar({
+  kind,
+  head,
+  goal,
+  before,
+  after,
+  max,
+  done,
+  result,
+}: {
+  kind: 'xp' | 'gold';
+  head: ComponentChildren;
+  goal: ComponentChildren;
+  before: number;
+  after: number;
+  max: number | null;
+  done: boolean;
+  result: ComponentChildren;
+}) {
+  const pct = (n: number) => (max ? Math.min(100, (n / max) * 100) : 0);
+  return (
+    <div class={`gain gain--${kind}`}>
+      <div class="gain__row">
+        <span class="gain__head">{head}</span>
+        {goal}
+      </div>
+      {max !== null && (
+        <div class="gain__bar" role="progressbar" aria-valuenow={Math.min(after, max)} aria-valuemax={max}>
+          <span class="gain__was" style={{ width: `${pct(before)}%` }} />
+          <span class="gain__add" style={{ width: `${pct(after) - pct(before)}%` }} />
+        </div>
+      )}
+      <div class="gain__row gain__foot">
+        <span class="muted">
+          {before} → {after}
+        </span>
+        <span class={done ? 'gain__done' : 'muted'}>{result}</span>
+      </div>
+    </div>
+  );
+}
+
+export function TaskNote({ task, reward, onStart }: { task: TaskTemplate; reward: RewardPreview; onStart: (t: TaskTemplate) => void }) {
   // Пока записка открыта, страница под ней не листается.
   useEffect(() => {
     document.body.classList.add('no-scroll');
     return () => document.body.classList.remove('no-scroll');
   }, []);
 
-  const completion: Completion =
-    task.kind === 'timed'
-      ? { kind: 'timed', branch: task.branch, minutes: task.minutes, full: true }
-      : { kind: 'instant', branch: task.branch, instant: task.instant };
-  const size = plantSize(completion);
-  const kind = plantKindFor(task.branch, size);
-  const grows = !isDistrictOpen(valley);
+  const { xpBar, goal, plant } = reward;
 
   return (
     <div class="note-layer" onClick={goHome}>
@@ -50,16 +98,83 @@ export function TaskNote({ task, valley, onStart }: { task: TaskTemplate; valley
       >
         <TaskMeta task={task} />
         <h2 class="note__title">{task.title}</h2>
-        {grows && (
-          <div class="note__grow">
-            <span class="note__window">
-              <svg class="note__plant" viewBox={plantView(kind === 'flowers' || kind === 'bush', size)} aria-hidden="true">
-                <PlantArt kind={kind} size={size} seed={seedOf(task.id)} />
-              </svg>
-            </span>
-            <span class="muted small">Вырастет в долине: {plantName({ kind, size })}</span>
-          </div>
-        )}
+
+        <section class="note__gains">
+          <h3 class="note__gains-title">{gainsTitle(task)}</h3>
+
+          <GainBar
+            kind="xp"
+            head={
+              <>
+                <XpIcon branch={task.branch} />
+                Опыт {BRANCH_GENITIVE[task.branch]} <span class="gain__plus">+{reward.xp}</span>
+              </>
+            }
+            goal={<span class="gain__goal">{xpBar.level + 1}-й уровень</span>}
+            before={xpBar.before}
+            after={xpBar.after}
+            max={xpBar.max}
+            done={xpBar.levelUp}
+            result={xpBar.levelUp ? 'новый уровень' : `ещё ${xpBar.max - xpBar.after}`}
+          />
+
+          <GainBar
+            kind="gold"
+            head={
+              <>
+                <GoldIcon />
+                Золото <span class="gain__plus">+{reward.gold}</span>
+                {reward.stars > 0 && (
+                  <span class="gain__plus">
+                    {' '}
+                    +{reward.stars} <span class="wallet__star">★</span>
+                  </span>
+                )}
+              </>
+            }
+            goal={
+              goal &&
+              (goal.affordable ? (
+                <span class="gain__goal">
+                  <span class="wallet__star" aria-hidden="true">
+                    ★
+                  </span>
+                  {goodLabel(goal.good).name}
+                </span>
+              ) : (
+                <span class="gain__goal gain__goal--far">{goodLabel(goal.good).name}</span>
+              ))
+            }
+            before={goal?.before ?? reward.gold}
+            after={goal?.after ?? reward.gold}
+            max={goal ? goal.good.price : null}
+            done={goal?.affordable ?? false}
+            result={goal ? (goal.affordable ? 'по карману' : `ещё ${goal.left}`) : null}
+          />
+
+          {plant && (
+            <div class="note__grow">
+              <span class="note__window note__window--mist">
+                <svg
+                  class="note__plant note__plant--ghost"
+                  viewBox={plantView(plant.kind === 'flowers' || plant.kind === 'bush', plant.size)}
+                  aria-hidden="true"
+                >
+                  <PlantArt kind={plant.kind} size={plant.size} seed={seedOf(task.id)} />
+                </svg>
+              </span>
+              <span class="note__grow-text">
+                <span class="note__grow-name">Здесь вырастет {plantName(plant)}</span>
+                <span class="muted">
+                  {plant.newKind
+                    ? `${capitalize(ordinal(plant.kinds))} вид из ${plant.total === 12 ? 'двенадцати' : plant.total}.`
+                    : 'Этот вид в долине уже есть.'}
+                </span>
+              </span>
+            </div>
+          )}
+        </section>
+
         <button type="button" class="button note__start" onClick={() => goHomeThen(() => onStart(task))}>
           {task.kind === 'timed' ? 'Начать' : 'Записать'}
         </button>
@@ -69,4 +184,8 @@ export function TaskNote({ task, valley, onStart }: { task: TaskTemplate; valley
       </div>
     </div>
   );
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
