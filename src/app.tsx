@@ -69,6 +69,8 @@ import { LoftScreen } from './ui/LoftScreen';
 import { HeroScreen } from './ui/HeroScreen';
 import { MainScreen } from './ui/MainScreen';
 import { askNotificationPermission, signalTimerEnd } from './ui/notify';
+import { saveReminderPlan, startReminder } from './ui/reminder';
+import { reminderPlan } from './logic/reminders';
 import { RewardScreen, type ShownReward } from './ui/RewardScreen';
 import { CouponScreen } from './ui/CouponScreen';
 import { PrizeScreen } from './ui/PrizeScreen';
@@ -429,6 +431,14 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
+  // Напоминание о костре: план на дни вперёд — при каждом изменении серии; фоновая проверка — при запуске.
+  useEffect(() => {
+    saveReminderPlan(reminderPlan(game.player.streak, dayOf(Date.now()))).catch(() => {});
+  }, [game.player.streak]);
+  useEffect(() => {
+    startReminder().catch(() => {});
+  }, []);
+
   // Конец таймера, пока приложение открыто или свёрнуто, но ещё в памяти.
   useEffect(() => {
     const t = game.timer;
@@ -445,7 +455,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
 
   function startTimed(task: { templateId: string; title: string; branch: Branch; minutes: number }) {
     if (gameRef.current.timer || runningBoss(bossesRef.current)) return;
-    void askNotificationPermission();
+    void askNotificationPermission().then(startReminder).catch(() => {});
     commit(startTimedTask(gameRef.current, task, Date.now(), bossesRef.current));
     setStartPhrase(takePhrase('start'));
     goHome();

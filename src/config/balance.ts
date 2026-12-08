@@ -12,6 +12,19 @@ export const BALANCE = {
     starsPerMilestone: 1,
   },
 
+  /**
+   * Напоминание о костре — уведомление Android раз в день, в дни без дел, пока серия жива,
+   * и один раз на следующий день после того, как костёр погас. Решение пользователя (08.12.2026).
+   * Приложение будит Chrome (Periodic Background Sync), время выбирает он.
+   */
+  reminder: {
+    /** Как часто просить Chrome будить приложение. Chrome всё равно не будит чаще раза в 12 часов. */
+    checkHours: 12,
+    /** Уведомление показывается только в эти часы по местному времени: с fromHour до toHour (не включая). */
+    fromHour: 8,
+    toHour: 23,
+  },
+
   xp: {
     perTimedMinute: 1,
     instant: { application: 10, journal: 8, event: 30 },
