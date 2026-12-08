@@ -4,7 +4,6 @@
 
 import { render } from 'preact';
 import '../styles.css';
-import { PlantsSection } from './gallery-plants';
 
 function Gallery() {
   return (
@@ -12,7 +11,6 @@ function Gallery() {
       <h1>Галерея рисунков</h1>
       <p class="muted">Страница только для разработки. Правки рисунков видны здесь сразу, без перезагрузки.</p>
 
-      <PlantsSection />
     </main>
   );
 }

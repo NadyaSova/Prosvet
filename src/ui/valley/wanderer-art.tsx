@@ -5,7 +5,7 @@
 
 import type { Feather } from '../../logic/pigeons';
 import { createRng, shuffled } from '../../logic/rng';
-import { hashSeed, HEROINE, HeroineHead } from '../cloak-art';
+import { hashSeed, HEROINE, HeroineHead, type HairColors } from '../cloak-art';
 import { FeatherShape } from '../pigeon-art';
 import { PALETTE } from '../palette';
 
@@ -38,7 +38,29 @@ function featherSlots(w: number): { x: number; y: number }[] {
   return shuffled(slots, createRng(20261124));
 }
 
-export function WandererArt({ feathers, stage, x, y }: { feathers: readonly Feather[]; stage: number; x: number; y: number }) {
+/** Цвет плаща: заливка и контур. */
+export interface CloakColors {
+  fill: string;
+  line: string;
+}
+
+export function WandererArt({
+  feathers,
+  stage,
+  x,
+  y,
+  cloak = { fill: HEROINE.cloak, line: HEROINE.cloakLine },
+  hair,
+}: {
+  feathers: readonly Feather[];
+  stage: number;
+  x: number;
+  y: number;
+  /** Только для галереи: сравнить цвета плаща. */
+  cloak?: CloakColors;
+  /** Только для галереи: сравнить цвета волос. */
+  hair?: HairColors;
+}) {
   const s = Math.min(Math.max(stage, 0), SPREAD.length - 1);
   const w = SPREAD[s]!;
   const train = s >= 6;
@@ -58,11 +80,13 @@ export function WandererArt({ feathers, stage, x, y }: { feathers: readonly Feat
     };
   });
   const drawOrder = [...placed].sort((a, b) => b.y - a.y);
+  // id обрезки — по стадии: у разных стадий разная форма плаща, а id общий на весь документ.
+  const clipId = `wanderer-clip-${s}`;
 
   return (
     <g transform={`translate(${x} ${y})`} role="img" aria-label="Странница у костра">
       <defs>
-        <clipPath id="wanderer-clip">
+        <clipPath id={clipId}>
           <path d={path} />
         </clipPath>
         <linearGradient id="wanderer-shimmer" x1="0" y1="0" x2="1" y2="1">
@@ -72,14 +96,14 @@ export function WandererArt({ feathers, stage, x, y }: { feathers: readonly Feat
         </linearGradient>
       </defs>
       <ellipse cx="0" cy="1.5" rx={w + (train ? 10 : 4)} ry="3" fill={PALETTE.shadowGreen} opacity="0.28" />
-      <path d={path} fill={HEROINE.cloak} />
-      <g clip-path="url(#wanderer-clip)">
+      <path d={path} fill={cloak.fill} />
+      <g clip-path={`url(#${clipId})`}>
         {drawOrder.map(({ f, x: fx, y: fy, rotate }, i) => (
           <FeatherShape key={`${f.pigeonId}-${i}`} color={f.color} size={f.size} x={fx} y={fy} rotate={rotate} scale={0.15} />
         ))}
         {shimmer && <rect class="cloak__shimmer" x={-w - 10} y={NECK_Y - 4} width={2 * w + 20} height={34} fill="url(#wanderer-shimmer)" />}
       </g>
-      <path d={path} fill="none" stroke={HEROINE.cloakLine} stroke-width="0.6" />
+      <path d={path} fill="none" stroke={cloak.line} stroke-width="0.6" />
       {collar && (
         <path
           d={`M${-SHOULDER - 2} ${NECK_Y + 1} Q0 ${NECK_Y - 4.5} ${SHOULDER + 2} ${NECK_Y + 1} Q0 ${NECK_Y + 4} ${-SHOULDER - 2} ${NECK_Y + 1} Z`}
@@ -89,7 +113,7 @@ export function WandererArt({ feathers, stage, x, y }: { feathers: readonly Feat
       )}
       {/* Голова — та же, что в голубятне, уменьшенная; чуть сдвинута к огню (он справа). */}
       <g transform="translate(0.6 -32.5) scale(0.353)">
-        <HeroineHead />
+        <HeroineHead hair={hair} />
       </g>
     </g>
   );
