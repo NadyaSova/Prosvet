@@ -42,41 +42,70 @@ function accentCount(h: number, medium: number, large: number): number {
   return h > 34 ? large : h > 21 ? medium : 0;
 }
 
-const PINE_COLORS: readonly (readonly [string, string])[] = [
-  ['#1f533a', '#2e734f'],
-  ['#305b3c', '#427a4f'],
+/** Хвоя сосны: тёмная, средняя, светлая. Теплее и светлее прежней сине-зелёной, но темнее лиственных. */
+const PINE_COLORS: readonly Leaves[] = [
+  ['#315e39', '#467a48', '#68985d'],
+  ['#3f6337', '#567e46', '#789c5b'],
 ];
+/** Кора сосны — тёплая рыжая, светлая сторона справа. */
+const PINE_BARK = '#965630';
+const PINE_BARK_LIGHT = '#b7743d';
 
-/** Сосна: ярусы-треугольники, правая половина каждого яруса светлее; шишки в кроне. */
+/**
+ * Сосна (не ель): высокий рыжий ствол, хвоя — плоскими «облаками» на ветках, по очереди в разные стороны,
+ * у каждого облака светлый верх справа. Шишки — под облаками.
+ */
 function Pine({ h, rng }: { h: number; rng: Rng }) {
-  const [dark, light] = pickFrom(PINE_COLORS, rng);
-  const tiers = h > 30 ? 3 : 2;
-  const trunk = h * 0.16;
-  const crown = h - trunk * 0.6;
-  const shapes = Array.from({ length: tiers }, (_, i) => {
-    const apex = -h + i * crown * 0.3;
-    const base = apex + crown * (tiers === 3 ? 0.42 : 0.55);
-    const half = h * (0.2 + i * 0.07) * vary(rng, 1, 0.08);
-    return { apex, base, half };
+  const [dark, mid, light] = pickFrom(PINE_COLORS, rng);
+  const flip = rng() < 0.5 ? 1 : -1;
+  const w = Math.max(1.4, h * 0.06);
+  const topY = -h * 0.84;
+  const tx = (rng() - 0.5) * h * 0.1;
+  /** Где ствол на высоте y: он чуть изогнут к верхушке. */
+  const trunkX = (y: number) => tx * (y / topY) ** 2;
+  const n = h > 34 ? 4 : h > 21 ? 3 : 2;
+  const pads = Array.from({ length: n }, (_, i) => {
+    const rx = h * (0.13 + i * 0.035) * vary(rng, 1, 0.1);
+    const ry = h * 0.075 * vary(rng, 1, 0.1);
+    const y = -h + ry + i * h * (n > 2 ? 0.17 : 0.2);
+    const side = i === 0 ? 0 : (i % 2 ? 1 : -1) * flip;
+    return { x: trunkX(y) + side * h * vary(rng, 0.09, 0.2), y, rx, ry, side };
   });
-  // Шишки сидят в кроне, у нижнего края яруса, а не свисают с концов веток. По одной на ярус, сверху вниз.
-  const cone = Math.max(1.5, h * 0.05);
-  const cones = Array.from({ length: Math.min(accentCount(h, 2, 3), shapes.length) }, (_, i) => {
-    const t = shapes[shapes.length - 1 - i]!;
-    const side = i % 2 ? 1 : -1;
-    return { x: side * t.half * vary(rng, 0.4, 0.15), y: t.base - (t.base - t.apex) * 0.2 };
-  });
+  const cone = Math.max(1.4, h * 0.045);
+  const cones = pads
+    .slice(1)
+    .reverse()
+    .slice(0, accentCount(h, 2, 3))
+    .map((p) => ({ x: p.x + p.side * p.rx * 0.35, y: p.y + p.ry * 0.7 }));
+  const trunk = `M0 0 Q0 ${-h * 0.4} ${tx} ${topY}`;
   return (
     <>
-      <rect x={-h * 0.045} y={-trunk * 2} width={h * 0.09} height={trunk * 2} fill={TRUNK} />
-      {shapes.map(({ apex, base, half }, i) => (
+      <path d={trunk} stroke={PINE_BARK} stroke-width={w} stroke-linecap="round" fill="none" />
+      <path
+        d={`M${w * 0.25} 0 Q${w * 0.25} ${-h * 0.4} ${tx + w * 0.2} ${topY}`}
+        stroke={PINE_BARK_LIGHT}
+        stroke-width={w * 0.35}
+        stroke-linecap="round"
+        fill="none"
+      />
+      {pads.slice(1).map((p, i) => (
+        <path
+          key={`b${i}`}
+          d={`M${trunkX(p.y + p.ry * 1.5)} ${p.y + p.ry * 1.5} L${p.x} ${p.y + p.ry * 0.3}`}
+          stroke={PINE_BARK}
+          stroke-width={w * 0.5}
+          stroke-linecap="round"
+        />
+      ))}
+      {pads.map((p, i) => (
         <g key={i}>
-          <polygon points={`0,${apex} ${-half},${base} ${half},${base}`} fill={dark} />
-          <polygon points={`0,${apex} 0,${base} ${half},${base}`} fill={light} />
+          <ellipse cx={p.x} cy={p.y} rx={p.rx} ry={p.ry} fill={dark} />
+          <ellipse cx={p.x + p.rx * 0.1} cy={p.y - p.ry * 0.25} rx={p.rx * 0.8} ry={p.ry * 0.7} fill={mid} />
+          <ellipse cx={p.x + p.rx * 0.38} cy={p.y - p.ry * 0.45} rx={p.rx * 0.4} ry={p.ry * 0.4} fill={light} />
         </g>
       ))}
       {cones.map((c, i) => (
-        <g key={i}>
+        <g key={`c${i}`}>
           <ellipse cx={c.x} cy={c.y} rx={cone * 0.6} ry={cone} fill="#a5622b" />
           <ellipse cx={c.x + cone * 0.2} cy={c.y - cone * 0.25} rx={cone * 0.25} ry={cone * 0.5} fill="#cf8d4e" />
         </g>
@@ -91,7 +120,20 @@ const OAK_COLORS: readonly Leaves[] = [
   ['#4f6a31', '#6a893d', '#90ae57'],
 ];
 
-/** Дуб: круглая крона — тёмная доля слева, светлая справа, блик сверху справа; жёлуди по нижнему краю. */
+/** Места желудей: [доля радиуса по x, по y] от центра кроны. Последний — в правом нижнем светлом круге. */
+const OAK_ACORNS_MEDIUM: [number, number][] = [
+  [-0.55, 0.2],
+  [0.35, -0.5],
+  [0.72, 0.48],
+];
+const OAK_ACORNS_LARGE: [number, number][] = [
+  [-0.6, 0.3],
+  [-0.15, -0.55],
+  [0.4, -0.2],
+  [0.75, 0.5],
+];
+
+/** Дуб: круглая крона — тёмная доля слева, светлая справа, блик сверху справа; жёлуди по всей кроне. */
 function Oak({ h, rng }: { h: number; rng: Rng }) {
   const [dark, mid, light] = pickFrom(OAK_COLORS, rng);
   const trunkW = Math.max(2, h * 0.11);
@@ -100,11 +142,12 @@ function Oak({ h, rng }: { h: number; rng: Rng }) {
   const lean = (rng() - 0.5) * r * 0.3;
   // Жёлуди крупные — чтобы их было видно на телефоне.
   const acorn = Math.max(1.6, h * 0.055);
-  const nAcorns = accentCount(h, 3, 4);
-  const acorns = Array.from({ length: nAcorns }, (_, i) => {
-    const t = nAcorns > 1 ? i / (nAcorns - 1) : 0.5;
-    return { x: lean + (t - 0.5) * r * 1.6 + (rng() - 0.5) * acorn * 0.5, y: cy + r * vary(rng, 0.45, 0.3) };
-  });
+  // Жёлуди раскиданы по всей кроне: места — в долях радиуса от центра кроны, у каждого дуба чуть сдвинуты.
+  const spots = accentCount(h, 1, 2) === 2 ? OAK_ACORNS_LARGE : accentCount(h, 1, 2) === 1 ? OAK_ACORNS_MEDIUM : [];
+  const acorns = spots.map(([u, v]) => ({
+    x: lean + r * (u + (rng() - 0.5) * 0.12),
+    y: cy + r * (v + (rng() - 0.5) * 0.12),
+  }));
   return (
     <>
       <rect x={-trunkW / 2} y={-h * 0.45} width={trunkW} height={h * 0.45} fill={TRUNK} />
@@ -127,19 +170,17 @@ const BIRCH_COLORS: readonly Leaves[] = [
   ['#597b3a', '#76994f', '#a0be6f'],
 ];
 
-/** Места серёжек берёзы: [доля rx, доля ry] от центра кроны. */
+/** Места серёжек берёзы: [доля rx, доля ry] от центра кроны. У высокой — зигзагом сверху вниз, по очереди в разные стороны. */
 const BIRCH_CATKINS_MEDIUM: [number, number][] = [
   [-0.5, -0.3],
   [0.45, -0.5],
   [0.5, 0.35],
 ];
 const BIRCH_CATKINS_LARGE: [number, number][] = [
-  [-0.5, -0.45],
-  [0.35, -0.62],
-  [0, -0.2],
-  [0.6, 0],
-  [-0.6, 0.15],
-  [0.45, 0.45],
+  [-0.15, -0.68],
+  [0.5, -0.3],
+  [-0.5, 0.08],
+  [0.48, 0.5],
 ];
 
 /** Берёза: белый ствол с чёрточками, лёгкая вытянутая крона, жёлтые серёжки по всей кроне. */
