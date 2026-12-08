@@ -1,12 +1,29 @@
 // Растения долины по виду и размеру. Плоский стиль эскиза docs/reference-valley.svg.
 // Сид растения даёт разброс: высота, оттенок, форма кроны — каждое дерево чуть своё, но одинаковое между запусками.
 // Начало координат — у корня, растение растёт вверх (отрицательный y).
+//
+// Правила стиля (решение пользователя, 08.12.2026):
+// - Плоские фигуры без обводок и градиентов.
+// - Листва в три тона: тёмный слева и снизу, средний, светлый справа и сверху. Свет — справа, где солнце на эскизе;
+//   блик не отражается зеркально вместе с формой.
+// - Листва темнее и живее бледных холмов долины (PALETTE.valley*): тёмный тон даёт контраст с любым холмом ≥ 2.
+// - Радость — цветные акценты: плоды, ягоды, цветы, серёжки. Чем больше растение, тем их больше.
+// - У большого растения не больше ~30 фигур; деталь не мельче ~1 единицы долины.
 
 import { createRng, pickFrom, type Rng } from '../../logic/rng';
 import type { PlantKind, PlantSize } from '../../model/types';
 import { PALETTE } from '../palette';
 
 const TRUNK = PALETTE.bark;
+
+/** Три тона листвы: тёмный (тень), средний, светлый (свет справа). */
+type Leaves = readonly [dark: string, mid: string, light: string];
+
+/** Стебли цветов, льна и подсолнухов. */
+const STEM = '#3d6b32';
+/** Листья на стеблях: тёмный и светлый. */
+const STEM_LEAF = '#598641';
+const STEM_LEAF_LIGHT = '#7ca857';
 
 /** Высота дерева по размеру (в единицах долины, на переднем плане). */
 export const TREE_HEIGHT: Record<PlantSize, number> = { small: 16, medium: 29, large: 42 };
@@ -20,65 +37,140 @@ export function vary(rng: Rng, base: number, spread = 0.12): number {
   return base * (1 - spread + rng() * spread * 2);
 }
 
+/** Сколько акцентов (плодов, шишек, серёжек) у дерева такой высоты: у маленького — нет. */
+function accentCount(h: number, medium: number, large: number): number {
+  return h > 34 ? large : h > 21 ? medium : 0;
+}
+
+const PINE_COLORS: readonly (readonly [string, string])[] = [
+  ['#1f533a', '#2e734f'],
+  ['#305b3c', '#427a4f'],
+];
+
+/** Сосна: ярусы-треугольники, правая половина каждого яруса светлее; шишки в кроне. */
 function Pine({ h, rng }: { h: number; rng: Rng }) {
-  const color = pickFrom([PALETTE.shadowGreen, '#45734f', '#3a6345', '#4e7a57'], rng);
+  const [dark, light] = pickFrom(PINE_COLORS, rng);
   const tiers = h > 30 ? 3 : 2;
   const trunk = h * 0.16;
   const crown = h - trunk * 0.6;
+  const shapes = Array.from({ length: tiers }, (_, i) => {
+    const apex = -h + i * crown * 0.3;
+    const base = apex + crown * (tiers === 3 ? 0.42 : 0.55);
+    const half = h * (0.2 + i * 0.07) * vary(rng, 1, 0.08);
+    return { apex, base, half };
+  });
+  // Шишки сидят в кроне, у нижнего края яруса, а не свисают с концов веток. По одной на ярус, сверху вниз.
+  const cone = Math.max(1.5, h * 0.05);
+  const cones = Array.from({ length: Math.min(accentCount(h, 2, 3), shapes.length) }, (_, i) => {
+    const t = shapes[shapes.length - 1 - i]!;
+    const side = i % 2 ? 1 : -1;
+    return { x: side * t.half * vary(rng, 0.4, 0.15), y: t.base - (t.base - t.apex) * 0.2 };
+  });
   return (
     <>
       <rect x={-h * 0.045} y={-trunk * 2} width={h * 0.09} height={trunk * 2} fill={TRUNK} />
-      {Array.from({ length: tiers }, (_, i) => {
-        const apex = -h + (i * crown * 0.3);
-        const base = apex + crown * (tiers === 3 ? 0.42 : 0.55);
-        const half = h * (0.2 + i * 0.07) * vary(rng, 1, 0.08);
-        return <polygon key={i} points={`0,${apex} ${-half},${base} ${half},${base}`} fill={color} />;
-      })}
+      {shapes.map(({ apex, base, half }, i) => (
+        <g key={i}>
+          <polygon points={`0,${apex} ${-half},${base} ${half},${base}`} fill={dark} />
+          <polygon points={`0,${apex} 0,${base} ${half},${base}`} fill={light} />
+        </g>
+      ))}
+      {cones.map((c, i) => (
+        <g key={i}>
+          <ellipse cx={c.x} cy={c.y} rx={cone * 0.6} ry={cone} fill="#a5622b" />
+          <ellipse cx={c.x + cone * 0.2} cy={c.y - cone * 0.25} rx={cone * 0.25} ry={cone * 0.5} fill="#cf8d4e" />
+        </g>
+      ))}
     </>
   );
 }
 
-function RoundCrown({ h, rng, colors, trunkW }: { h: number; rng: Rng; colors: string[]; trunkW: number }) {
+const OAK_COLORS: readonly Leaves[] = [
+  ['#466934', '#5e8842', '#85ad5a'],
+  ['#3e6735', '#558644', '#7cab5c'],
+  ['#4f6a31', '#6a893d', '#90ae57'],
+];
+
+/** Дуб: круглая крона — тёмная доля слева, светлая справа, блик сверху справа; жёлуди по нижнему краю. */
+function Oak({ h, rng }: { h: number; rng: Rng }) {
+  const [dark, mid, light] = pickFrom(OAK_COLORS, rng);
+  const trunkW = Math.max(2, h * 0.11);
   const r = h * vary(rng, 0.3, 0.1);
   const cy = -h + r;
   const lean = (rng() - 0.5) * r * 0.3;
+  // Жёлуди крупные — чтобы их было видно на телефоне.
+  const acorn = Math.max(1.6, h * 0.055);
+  const nAcorns = accentCount(h, 3, 4);
+  const acorns = Array.from({ length: nAcorns }, (_, i) => {
+    const t = nAcorns > 1 ? i / (nAcorns - 1) : 0.5;
+    return { x: lean + (t - 0.5) * r * 1.6 + (rng() - 0.5) * acorn * 0.5, y: cy + r * vary(rng, 0.45, 0.3) };
+  });
   return (
     <>
       <rect x={-trunkW / 2} y={-h * 0.45} width={trunkW} height={h * 0.45} fill={TRUNK} />
-      <circle cx={lean} cy={cy} r={r} fill={colors[0]} />
-      <circle cx={lean - r * 0.68} cy={cy + r * 0.45} r={r * vary(rng, 0.66)} fill={colors[1]} />
-      <circle cx={lean + r * 0.68} cy={cy + r * 0.38} r={r * vary(rng, 0.6)} fill={colors[2]} />
+      <circle cx={lean} cy={cy} r={r} fill={mid} />
+      <circle cx={lean - r * 0.68} cy={cy + r * 0.45} r={r * vary(rng, 0.66)} fill={dark} />
+      <circle cx={lean + r * 0.68} cy={cy + r * 0.38} r={r * vary(rng, 0.6)} fill={light} />
+      <circle cx={lean + r * 0.3} cy={cy - r * 0.35} r={r * 0.45} fill={light} />
+      {acorns.map((a, i) => (
+        <g key={i}>
+          <ellipse cx={a.x} cy={a.y + acorn * 0.35} rx={acorn * 0.6} ry={acorn * 0.8} fill="#c8892c" />
+          <ellipse cx={a.x} cy={a.y - acorn * 0.25} rx={acorn * 0.7} ry={acorn * 0.4} fill="#724b2b" />
+        </g>
+      ))}
     </>
   );
 }
 
-const OAK_COLORS = [
-  ['#6e9b5a', '#5e8a4e', '#7faa66'],
-  ['#7fae6e', '#6c9c5e', '#89b877'],
-  ['#739f5c', '#628f52', '#86b26c'],
+const BIRCH_COLORS: readonly Leaves[] = [
+  ['#607c39', '#7e9b4d', '#a8c06e'],
+  ['#597b3a', '#76994f', '#a0be6f'],
 ];
 
+/** Места серёжек берёзы: [доля rx, доля ry] от центра кроны. */
+const BIRCH_CATKINS_MEDIUM: [number, number][] = [
+  [-0.5, -0.3],
+  [0.45, -0.5],
+  [0.5, 0.35],
+];
+const BIRCH_CATKINS_LARGE: [number, number][] = [
+  [-0.5, -0.45],
+  [0.35, -0.62],
+  [0, -0.2],
+  [0.6, 0],
+  [-0.6, 0.15],
+  [0.45, 0.45],
+];
+
+/** Берёза: белый ствол с чёрточками, лёгкая вытянутая крона, жёлтые серёжки по всей кроне. */
 function Birch({ h, rng }: { h: number; rng: Rng }) {
-  const colors = pickFrom(
-    [
-      ['#a6c77a', '#93b86a'],
-      ['#b5d18a', '#9fc174'],
-      ['#c2d78a', '#a9c777'],
-    ],
-    rng,
-  );
+  const [dark, mid, light] = pickFrom(BIRCH_COLORS, rng);
   const trunkH = h * 0.62;
   const w = Math.max(1.6, h * 0.07);
+  const rx = h * vary(rng, 0.2);
+  const ry = h * 0.32;
+  const cy = -h * 0.68;
+  const catkin = Math.max(1.6, h * 0.055);
+  // Серёжки по всей кроне. Места — в долях полуосей кроны: ниже верха ствола (v > 0.19) только по бокам, мимо ствола.
+  const spots = accentCount(h, 1, 2) === 2 ? BIRCH_CATKINS_LARGE : BIRCH_CATKINS_MEDIUM;
+  const catkins = (accentCount(h, 1, 2) ? spots : []).map(([u, v]) => ({
+    x: rx * (u + (rng() - 0.5) * 0.08),
+    y: cy + ry * (v + (rng() - 0.5) * 0.08),
+  }));
   return (
     <>
-      <ellipse cx={0} cy={-h * 0.68} rx={h * vary(rng, 0.2)} ry={h * 0.32} fill={colors[0]} />
-      <ellipse cx={h * 0.1} cy={-h * 0.55} rx={h * 0.13} ry={h * 0.2} fill={colors[1]} />
+      <ellipse cx={0} cy={cy} rx={rx} ry={ry} fill={mid} />
+      <ellipse cx={-h * 0.08} cy={-h * 0.55} rx={h * 0.12} ry={h * 0.18} fill={dark} />
+      <ellipse cx={h * 0.08} cy={cy - ry * 0.25} rx={rx * 0.55} ry={ry * 0.5} fill={light} />
       <rect x={-w / 2} y={-trunkH} width={w} height={trunkH} fill="#efe9dc" />
       <path
         d={`M${-w / 2} ${-trunkH * 0.25} h${w * 0.6} M${w / 2} ${-trunkH * 0.5} h${-w * 0.6} M${-w / 2} ${-trunkH * 0.75} h${w * 0.5}`}
         stroke="#4b463f"
         stroke-width={Math.max(0.6, h * 0.025)}
       />
+      {catkins.map((c, i) => (
+        <ellipse key={i} cx={c.x} cy={c.y} rx={catkin * 0.42} ry={catkin} fill="#e0bf45" />
+      ))}
     </>
   );
 }
@@ -174,16 +266,15 @@ function willowStrand(x: number, y: number, len: number, w: number, dx: number):
 }
 
 /** Цвета ивы: пряди сзади, купол, пряди спереди, блик. */
-const WILLOW_COLORS = [
-  ['#7da55a', '#98bf68', '#b0cf78', '#c6de8e'],
-  ['#86ab5c', '#a2c56c', '#bad57e', '#cfe395'],
-  ['#77a058', '#8fb964', '#a8cb74', '#bfd98a'],
+const WILLOW_COLORS: readonly (readonly [string, string, string, string])[] = [
+  ['#4a6830', '#64873d', '#81a34d', '#abc371'],
+  ['#436631', '#5c853f', '#78a14f', '#a3c172'],
 ];
 
 /** form — чтобы показать нужную форму в галерее; без неё форму выбирает сид. */
 export function Willow({ h, rng, form: given }: { h: number; rng: Rng; form?: WillowForm }) {
   const form = given ?? pickFrom(WILLOW_FORMS, rng);
-  const [back, mid, front, light] = pickFrom(WILLOW_COLORS, rng) as [string, string, string, string];
+  const [back, mid, front, light] = pickFrom(WILLOW_COLORS, rng);
   const flip = rng() < 0.5 ? 1 : -1; // зеркально — чтобы одинаковые формы не стояли одинаково
   const X = (x: number) => x * h * flip;
   const Y = (y: number) => y * h;
@@ -193,6 +284,8 @@ export function Willow({ h, rng, form: given }: { h: number; rng: Rng; form?: Wi
 
   const backStrands: string[] = [];
   const frontStrands: string[] = [];
+  /** Концы передних прядей — там висят серёжки. */
+  const tips: [number, number][] = [];
   for (const c of form.clumps) {
     const cx = X(c.x);
     const half = c.rx * h;
@@ -211,9 +304,12 @@ export function Willow({ h, rng, form: given }: { h: number; rng: Rng; form?: Wi
       const bottom = Y(c.top + c.ry * 2);
       const tip = bottom + (Y(c.tip) - bottom) * vary(rng, 0.6, 0.3);
       frontStrands.push(willowStrand(x, top, tip - top, w * 0.9, x * 0.06));
+      tips.push([x + x * 0.06 * 0.6, top + (tip - top) * 0.6]);
     }
   }
   const highest = form.clumps.reduce((a, b) => (b.top < a.top ? b : a));
+  // Серёжки — на части передних прядей, через одну, у большой ивы чаще.
+  const catkins = h > 21 ? tips.filter((_, i) => i % (h > 34 ? 2 : 3) === 0) : [];
 
   return (
     <>
@@ -232,18 +328,29 @@ export function Willow({ h, rng, form: given }: { h: number; rng: Rng; form?: Wi
         <ellipse key={i} cx={X(c.x)} cy={Y(c.top + c.ry)} rx={c.rx * h} ry={c.ry * h} fill={mid} />
       ))}
       <path d={frontStrands.join(' ')} fill={front} />
+      {/* Блик — справа на самом высоком куполе: свет всегда справа, даже у отражённой формы. */}
       <ellipse
-        cx={X(highest.x) - flip * highest.rx * h * 0.3}
+        cx={X(highest.x) + highest.rx * h * 0.3}
         cy={Y(highest.top + highest.ry * 0.45)}
         rx={highest.rx * h * 0.45}
         ry={highest.ry * h * 0.3}
         fill={light}
       />
+      {catkins.map(([x, y], i) => (
+        <ellipse key={i} cx={x} cy={y} rx={w * 0.55} ry={w * 1.1} fill="#ebd652" />
+      ))}
     </>
   );
 }
 
-const PETALS = [PALETTE.petalPink, PALETTE.glow, PALETTE.petalLilac, PALETTE.sun, '#ffffff'];
+/** Цветы Разведки: лепестки и серединка. Тёмная серединка — у светлых цветов, жёлтая — у остальных. */
+const FLOWER_COLORS: readonly (readonly [petal: string, center: string])[] = [
+  ['#eb5e45', '#f7cd3a'], // коралловый
+  ['#f7cd3a', '#8a5a2b'], // жёлтый
+  ['#487cde', '#f7cd3a'], // синий
+  ['#ec79a9', '#f7cd3a'], // розовый
+  ['#faf5e6', '#e0a62a'], // белый
+];
 
 function Flowers({ size, rng }: { size: PlantSize; rng: Rng }) {
   const n = { small: 3, medium: 5, large: 7 }[size];
@@ -252,10 +359,17 @@ function Flowers({ size, rng }: { size: PlantSize; rng: Rng }) {
       {Array.from({ length: n }, (_, i) => {
         const x = (i - (n - 1) / 2) * 2.4 + (rng() - 0.5) * 1.5;
         const stem = vary(rng, 5, 0.3);
+        const tx = x + (rng() - 0.5) * 1.5;
+        const [petal, center] = pickFrom(FLOWER_COLORS, rng);
+        const r = vary(rng, 1.5, 0.2);
         return (
           <g key={i}>
-            <line x1={x} y1={0} x2={x + (rng() - 0.5) * 1.5} y2={-stem} stroke={PALETTE.hillNear} stroke-width="0.7" />
-            <circle cx={x} cy={-stem} r={vary(rng, 1.5, 0.2)} fill={pickFrom(PETALS, rng)} />
+            <line x1={x} y1={0} x2={tx} y2={-stem} stroke={STEM} stroke-width="0.7" />
+            {i % 2 === 0 && (
+              <ellipse cx={x + 0.8} cy={-stem * 0.3} rx={1.1} ry={0.45} fill={STEM_LEAF} transform={`rotate(-30 ${x + 0.8} ${-stem * 0.3})`} />
+            )}
+            <circle cx={tx} cy={-stem} r={r} fill={petal} />
+            <circle cx={tx + r * 0.12} cy={-stem - r * 0.12} r={r * 0.42} fill={center} />
           </g>
         );
       })}
@@ -263,79 +377,106 @@ function Flowers({ size, rng }: { size: PlantSize; rng: Rng }) {
   );
 }
 
-function Bush({ size, rng, blossoms }: { size: PlantSize; rng: Rng; blossoms: string[] | null }) {
+const BUSH_COLORS: readonly Leaves[] = [
+  ['#406733', '#598641', '#7ca857'],
+  ['#4a6a31', '#62893f', '#86ab55'],
+];
+
+/** Цветки на кусте: лепесток и жёлтая серединка. */
+const BLOSSOMS = ['#f89dc9', '#faf5e6', '#f4896f'];
+
+/** Куст Разведки: три доли — тёмная слева, светлая справа; цветёт, у большого цветков больше. */
+function Bush({ size, rng }: { size: PlantSize; rng: Rng }) {
   const r = { small: 4, medium: 5.5, large: 7.5 }[size] * vary(rng, 1, 0.1);
-  const colors = pickFrom(
+  const [dark, mid, light] = pickFrom(BUSH_COLORS, rng);
+  const blossom = pickFrom(BLOSSOMS, rng);
+  const n = { small: 2, medium: 4, large: 7 }[size];
+  return (
+    <>
+      <circle cx={-r * 0.75} cy={-r * 0.55} r={r * 0.7} fill={dark} />
+      <circle cx={0} cy={-r * 0.85} r={r * 0.85} fill={mid} />
+      <circle cx={r * 0.75} cy={-r * 0.55} r={r * 0.65} fill={light} />
+      <circle cx={r * 0.3} cy={-r * 1.2} r={r * 0.35} fill={light} />
+      {Array.from({ length: n }, (_, i) => {
+        const x = (i / Math.max(1, n - 1) - 0.5) * r * 2 + (rng() - 0.5) * r * 0.3;
+        const y = -r * (0.4 + rng() * 0.9);
+        const b = Math.max(1.3, r * 0.21);
+        return (
+          <g key={i}>
+            <circle cx={x} cy={y} r={b} fill={blossom} />
+            <circle cx={x + b * 0.1} cy={y - b * 0.1} r={b * 0.38} fill="#f2ce59" />
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+/** Сирень: тёмная листва и над ней конусы соцветий — тёмно-лиловые, светлая сторона справа. */
+function Lilac({ rng }: { rng: Rng }) {
+  const r = 7.5 * vary(rng, 1, 0.1);
+  const [dark, mid, light] = pickFrom(
     [
-      ['#79a863', '#6c9c5e', '#86b46e'],
-      ['#6f9e5d', '#5f8d52', '#7eac67'],
-    ],
+      ['#2f5f32', '#437b3e', '#60974d'],
+      ['#355e30', '#4a7a3b', '#67964a'],
+    ] as const,
     rng,
   );
-  const dots = blossoms ? (size === 'large' ? 9 : 6) : size === 'large' ? 6 : 0;
-  const dotColors = blossoms ?? [PALETTE.petalPink, '#ffffff', PALETTE.glow];
+  const [bloom, bloomLight] = pickFrom(
+    [
+      ['#8d56ac', '#be8edb'],
+      ['#7f5bb8', '#b195e3'],
+      ['#a15aa8', '#d090d6'],
+    ] as const,
+    rng,
+  );
+  const n = 5;
   return (
     <>
-      <circle cx={-r * 0.75} cy={-r * 0.55} r={r * 0.7} fill={colors[1]} />
-      <circle cx={r * 0.75} cy={-r * 0.55} r={r * 0.65} fill={colors[2]} />
-      <circle cx={0} cy={-r * 0.85} r={r * 0.85} fill={colors[0]} />
-      {Array.from({ length: dots }, (_, i) => (
-        <circle
-          key={i}
-          cx={(rng() - 0.5) * r * 2.2}
-          cy={-r * (0.3 + rng() * 1.1)}
-          r={blossoms ? vary(rng, 0.9) : 0.7}
-          fill={pickFrom(dotColors, rng)}
-        />
-      ))}
+      <circle cx={-r * 0.75} cy={-r * 0.55} r={r * 0.7} fill={dark} />
+      <circle cx={0} cy={-r * 0.85} r={r * 0.85} fill={mid} />
+      <circle cx={r * 0.75} cy={-r * 0.55} r={r * 0.65} fill={light} />
+      {Array.from({ length: n }, (_, i) => {
+        const t = i / (n - 1) - 0.5;
+        const x = t * r * 1.9 + (rng() - 0.5) * r * 0.15;
+        // Соцветия по краю купола: в середине выше, по бокам ниже.
+        const y = -r * (1.35 - Math.abs(t) * 1.1) + (rng() - 0.5) * r * 0.1;
+        const tilt = t * 40 + (rng() - 0.5) * 12;
+        const len = r * vary(rng, 0.42, 0.15);
+        const wid = len * 0.48;
+        return (
+          <g key={i} transform={`rotate(${tilt.toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})`}>
+            <path d={`M${x} ${y - len} Q${x + wid * 1.3} ${y + len * 0.2} ${x} ${y + len * 0.55} Q${x - wid * 1.3} ${y + len * 0.2} ${x} ${y - len} Z`} fill={bloom} />
+            <path d={`M${x} ${y - len} Q${x + wid * 1.3} ${y + len * 0.2} ${x} ${y + len * 0.55} Z`} fill={bloomLight} />
+          </g>
+        );
+      })}
     </>
   );
 }
 
-// Яркий васильково-синий: голубой на зелёном холме терялся.
-const FLAX_BLUES = ['#3d7bf2', '#2f6be0', '#5a92fa'];
-/** Тёмная кайма цветка и стеблей — отделяет их от зелёного фона. */
-const FLAX_EDGE = '#24406e';
-const FLAX_STEM_EDGE = '#34522c';
-/** Стебли и листья светлые, соломенно-зелёные: тёмно-зелёные сливались с холмом. */
-const FLAX_STEM = '#cdd67e';
+const FLAX_BLUES = ['#4c7dd9', '#3f73d4', '#5a87de'];
 
-/** Цветок льна: пять синих лепестков в тёмной кайме вокруг жёлтой серединки. */
-function FlaxFlower({ x, y, r, color }: { x: number; y: number; r: number; color: string }) {
-  const petals = [0, 1, 2, 3, 4].map((i) => {
-    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
-    return [x + Math.cos(a) * r, y + Math.sin(a) * r] as const;
-  });
-  return (
-    <>
-      {petals.map(([cx, cy], i) => (
-        <circle key={`e${i}`} cx={cx} cy={cy} r={r * 0.85 + 0.22} fill={FLAX_EDGE} />
-      ))}
-      {petals.map(([cx, cy], i) => (
-        <circle key={i} cx={cx} cy={cy} r={r * 0.85} fill={color} />
-      ))}
-      <circle cx={x} cy={y} r={r * 0.5} fill="#ffe680" />
-    </>
-  );
-}
-
-/** Линия стебля: тёмная подложка и светлая линия поверх. */
-function FlaxStem({ d, w }: { d: string; w: number }) {
-  return (
-    <>
-      <path d={d} stroke={FLAX_STEM_EDGE} stroke-width={w + 0.5} stroke-linecap="round" fill="none" />
-      <path d={d} stroke={FLAX_STEM} stroke-width={w} stroke-linecap="round" fill="none" />
-    </>
-  );
+/** Пять лепестков цветка льна одним контуром: пять кругов вокруг серединки. */
+function flaxPetals(x: number, y: number, r: number): string {
+  const pr = r * 0.62;
+  return [0, 1, 2, 3, 4]
+    .map((i) => {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      const cx = x + Math.cos(a) * r * 0.55;
+      const cy = y + Math.sin(a) * r * 0.55;
+      return `M${(cx - pr).toFixed(2)} ${cy.toFixed(2)} a${pr.toFixed(2)} ${pr.toFixed(2)} 0 1 0 ${(pr * 2).toFixed(2)} 0 a${pr.toFixed(2)} ${pr.toFixed(2)} 0 1 0 ${(-pr * 2).toFixed(2)} 0`;
+    })
+    .join(' ');
 }
 
 /**
- * Лён (Нити: из льна прядут нити) — куртинка тонких стеблей с синими цветками.
+ * Лён (Нити: из льна прядут нити) — куртинка тонких тёмных стеблей с синими цветками.
  * Как цветы Разведки, растёт числом стеблей, а не высотой.
  */
 function Flax({ size, rng }: { size: PlantSize; rng: Rng }) {
-  const n = { small: 4, medium: 6, large: 9 }[size];
-  const r = 1.15;
+  const n = { small: 4, medium: 6, large: 8 }[size];
+  const r = 1.6;
   return (
     <>
       {Array.from({ length: n }, (_, i) => {
@@ -343,33 +484,17 @@ function Flax({ size, rng }: { size: PlantSize; rng: Rng }) {
         const h = vary(rng, 10, 0.2);
         const lean = (rng() - 0.5) * 2.2;
         const tx = x + lean;
-        const color = pickFrom(FLAX_BLUES, rng);
         const side = rng() < 0.5 ? -1 : 1;
-        // У части стеблей сбоку второй цветок или бутон.
-        const twig = rng();
-        const fx = x + lean * 0.8 + side * 2;
-        const fy = -h * 0.78;
         const lx = x + lean * 0.15 + side * 0.9;
         const ly = -h * 0.4;
         return (
           <g key={i}>
-            <FlaxStem d={`M${x} 0 Q${x + lean * 0.2} ${-h * 0.5} ${tx} ${-h}`} w={0.6} />
-            <ellipse
-              cx={lx}
-              cy={ly}
-              rx={1.4}
-              ry={0.4}
-              fill={FLAX_STEM}
-              stroke={FLAX_STEM_EDGE}
-              stroke-width="0.25"
-              transform={`rotate(${side * -35} ${lx} ${ly})`}
-            />
-            {twig < 0.6 && <FlaxStem d={`M${x + lean * 0.6} ${-h * 0.62} L${fx} ${fy}`} w={0.45} />}
-            {twig < 0.35 && <FlaxFlower x={fx} y={fy} r={r * 0.85} color={pickFrom(FLAX_BLUES, rng)} />}
-            {twig >= 0.35 && twig < 0.6 && (
-              <ellipse cx={fx} cy={fy} rx={0.55} ry={0.85} fill="#5a92fa" stroke={FLAX_EDGE} stroke-width="0.25" />
+            <path d={`M${x} 0 Q${x + lean * 0.2} ${-h * 0.5} ${tx} ${-h}`} stroke={STEM} stroke-width="0.6" stroke-linecap="round" fill="none" />
+            {i % 2 === 0 && (
+              <ellipse cx={lx} cy={ly} rx={1.4} ry={0.45} fill={STEM_LEAF} transform={`rotate(${side * -35} ${lx} ${ly})`} />
             )}
-            <FlaxFlower x={tx} y={-h} r={r} color={color} />
+            <path d={flaxPetals(tx, -h, r)} fill={pickFrom(FLAX_BLUES, rng)} />
+            <circle cx={tx} cy={-h} r={r * 0.28} fill="#f7cd3a" />
           </g>
         );
       })}
@@ -377,26 +502,30 @@ function Flax({ size, rng }: { size: PlantSize; rng: Rng }) {
   );
 }
 
-const HAZEL_COLORS = [
-  ['#557f45', '#679552', '#7ba862'],
-  ['#5a8648', '#6c9a55', '#82ad66'],
-  ['#52793f', '#62904c', '#76a35c'],
+const HAZEL_COLORS: readonly Leaves[] = [
+  ['#3a652a', '#528438', '#71a342'],
+  ['#3f672d', '#588739', '#78a645'],
+  ['#35602a', '#4c7e37', '#6a9d42'],
 ];
 
-/** Шары кроны орешника в долях высоты: x, y, радиус, слой (0 — сзади, 2 — спереди, светлый). */
-const HAZEL_CROWN: [number, number, number, 0 | 1 | 2][] = [
+/** Шары кроны орешника в долях высоты: x, y, радиус, слой (0 — сзади, тёмный; 1 — середина). Отражаются по сиду. */
+const HAZEL_CROWN: [number, number, number, 0 | 1][] = [
   [-0.37, -0.56, 0.17, 0],
   [0.38, -0.58, 0.16, 0],
   [-0.2, -0.68, 0.22, 1],
   [0.17, -0.7, 0.23, 1],
   [0, -0.8, 0.2, 1],
-  [-0.1, -0.88, 0.12, 2],
-  [0.26, -0.79, 0.11, 2],
+];
+
+/** Светлые шары — всегда справа, где свет: не отражаются. */
+const HAZEL_LIGHT: [number, number, number][] = [
+  [0.1, -0.86, 0.12],
+  [0.3, -0.72, 0.12],
 ];
 
 /**
  * Орешник (Ремесло: «орешки знаний») — несколько тонких стволов из одного корня,
- * широкая неровная крона и гроздья орехов в зелёных обёртках по нижнему краю.
+ * широкая неровная крона и парочки орехов в светлых обёртках по всей кроне.
  */
 function Hazel({ h, rng }: { h: number; rng: Rng }) {
   const colors = pickFrom(HAZEL_COLORS, rng);
@@ -404,8 +533,19 @@ function Hazel({ h, rng }: { h: number; rng: Rng }) {
   const X = (x: number) => x * h * flip;
   const w = Math.max(0.9, h * 0.045);
   const stems = h > 20 ? 4 : 3;
-  const nut = Math.max(0.8, h * 0.036);
-  const clusters = h > 20 ? [-0.3, 0.02, 0.3] : [-0.22, 0.2];
+  const nut = Math.max(1.1, h * 0.042);
+  // Парочки орехов по всей кроне: слева, справа и наверху; у маленького — две парочки. Так фигур не больше ~30.
+  const clusters: [number, number][] =
+    h > 20
+      ? [
+          [-0.24, -0.6],
+          [0.22, -0.64],
+          [-0.02, -0.8],
+        ]
+      : [
+          [-0.18, -0.64],
+          [0.16, -0.76],
+        ];
   return (
     <>
       {Array.from({ length: stems }, (_, j) => {
@@ -426,10 +566,13 @@ function Hazel({ h, rng }: { h: number; rng: Rng }) {
       {HAZEL_CROWN.map(([x, y, r, layer], i) => (
         <circle key={i} cx={X(x)} cy={y * h} r={h * vary(rng, r, 0.1)} fill={colors[layer]} />
       ))}
-      {clusters.map((cx, i) => {
+      {HAZEL_LIGHT.map(([x, y, r], i) => (
+        <circle key={`l${i}`} cx={x * h} cy={y * h} r={h * vary(rng, r, 0.1)} fill={colors[2]} />
+      ))}
+      {clusters.map(([cx, cy], i) => {
         const x = X(cx + (rng() - 0.5) * 0.06);
-        const y = -h * vary(rng, 0.47, 0.06);
-        const count = rng() < 0.5 ? 2 : 3;
+        const y = h * cy * vary(rng, 1, 0.05);
+        const count = 2;
         return (
           <g key={i}>
             {Array.from({ length: count }, (_, m) => {
@@ -437,8 +580,8 @@ function Hazel({ h, rng }: { h: number; rng: Rng }) {
               const ny = y + (m === 1 ? nut * 0.4 : 0);
               return (
                 <g key={m}>
-                  <ellipse cx={nx} cy={ny + nut * 0.4} rx={nut * 0.8} ry={nut} fill={m % 2 ? '#9a6a35' : '#b47e43'} />
-                  <ellipse cx={nx - nut * 0.25} cy={ny + nut * 0.1} rx={nut * 0.25} ry={nut * 0.35} fill="#d9b37a" />
+                  <ellipse cx={nx} cy={ny + nut * 0.4} rx={nut * 0.8} ry={nut} fill="#a8661f" />
+                  <ellipse cx={nx + nut * 0.25} cy={ny + nut * 0.15} rx={nut * 0.25} ry={nut * 0.35} fill="#dba15a" />
                   <ellipse cx={nx} cy={ny - nut * 0.45} rx={nut * 0.95} ry={nut * 0.5} fill="#c3d68a" />
                 </g>
               );
@@ -450,38 +593,37 @@ function Hazel({ h, rng }: { h: number; rng: Rng }) {
   );
 }
 
-/** Рябина: стройная, крона вытянута вверх и светлая, ягоды — оранжево-красными гроздьями. */
+const ROWAN_COLORS: readonly Leaves[] = [
+  ['#546d32', '#708c3e', '#95ad53'],
+  ['#5d6e2f', '#7b8d3a', '#a1ae50'],
+  ['#4f6c34', '#698a42', '#8dab58'],
+];
+
+/** Рябина: стройная, крона вытянута вверх, ягоды — оранжево-красными гроздьями. */
 function Rowan({ h, rng }: { h: number; rng: Rng }) {
-  const colors = pickFrom(
-    [
-      ['#93ba68', '#80a95a', '#a2c678'],
-      ['#9cbf6c', '#88ae5e', '#aacb7c'],
-      ['#7fa95a', '#6d9750', '#8fb868'],
-      ['#a9c06a', '#97ae5c', '#b8cc7c'],
-    ],
-    rng,
-  );
+  const [dark, mid, light] = pickFrom(ROWAN_COLORS, rng);
   const w = Math.max(1.4, h * 0.06);
   const lean = (rng() - 0.5) * h * 0.12;
-  const berry = Math.max(0.65, h * 0.026);
+  const berry = Math.max(0.7, h * 0.028);
   // Крона: главный овал (верх — на высоте дерева) и два боковых, их место и величина у каждого дерева свои.
   const ry = h * vary(rng, 0.28, 0.12);
   const rx = h * vary(rng, 0.17, 0.18);
   const cy = -h + ry;
   const trunkTop = cy + ry * 0.6;
   const flip = rng() < 0.5 ? 1 : -1;
-  // Низ бокового овала не опускается ниже главного — иначе он «свисает».
+  // Низ бокового овала не опускается ниже главного — иначе он «свисает». Левый (на экране) — тёмный, правый — светлый.
   const lobes = [-1, 1].map((side) => {
     const lry = h * vary(rng, 0.19, 0.18);
     return {
-      x: lean + side * flip * h * vary(rng, 0.13, 0.25),
+      x: lean + side * h * vary(rng, 0.13, 0.25),
       y: Math.min(cy + ry * vary(rng, 0.3, 0.5), cy + ry * 0.92 - lry),
       rx: h * vary(rng, 0.11, 0.22),
       ry: lry,
+      fill: side < 0 ? dark : light,
     };
   });
-  // Иногда сверху сбоку ещё одна ветка с листвой.
-  const top = rng() < 0.5 ? { x: lean + flip * h * 0.1, y: cy - ry * 0.25, rx: h * 0.09, ry: h * 0.14 } : null;
+  // Иногда сверху справа ещё одна ветка с листвой.
+  const top = rng() < 0.5 ? { x: lean + h * 0.1, y: cy - ry * 0.25, rx: h * 0.09, ry: h * 0.14 } : null;
   // Гроздь — щиток из ягод, свисает с края кроны. Грозди идут сверху вниз, по очереди с разных сторон.
   const n = h > 20 ? 3 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 2);
   const clusters = Array.from({ length: n }, (_, i) => {
@@ -514,14 +656,16 @@ function Rowan({ h, rng }: { h: number; rng: Rng }) {
         stroke-width={w * 0.6}
         stroke-linecap="round"
       />
-      <ellipse cx={lobes[0]!.x} cy={lobes[0]!.y} rx={lobes[0]!.rx} ry={lobes[0]!.ry} fill={colors[1]} />
-      <ellipse cx={lobes[1]!.x} cy={lobes[1]!.y} rx={lobes[1]!.rx} ry={lobes[1]!.ry} fill={colors[2]} />
-      {top && <ellipse cx={top.x} cy={top.y} rx={top.rx} ry={top.ry} fill={colors[2]} />}
-      <ellipse cx={lean} cy={cy} rx={rx} ry={ry} fill={colors[0]} />
+      {lobes.map((l, i) => (
+        <ellipse key={i} cx={l.x} cy={l.y} rx={l.rx} ry={l.ry} fill={l.fill} />
+      ))}
+      {top && <ellipse cx={top.x} cy={top.y} rx={top.rx} ry={top.ry} fill={light} />}
+      <ellipse cx={lean} cy={cy} rx={rx} ry={ry} fill={mid} />
+      <ellipse cx={lean + rx * 0.35} cy={cy - ry * 0.4} rx={rx * 0.4} ry={ry * 0.35} fill={light} />
       {clusters.map((c, k) => (
         <g key={k} transform={`rotate(${c.tilt.toFixed(1)} ${c.x.toFixed(2)} ${c.y.toFixed(2)})`}>
           {berries.slice(0, c.size).map(([dx, dy], i) => (
-            <circle key={i} cx={c.x + dx! * berry * 1.5} cy={c.y + dy! * berry * 1.4} r={berry} fill={i % 2 ? '#c2421f' : '#e65a2a'} />
+            <circle key={i} cx={c.x + dx! * berry * 1.5} cy={c.y + dy! * berry * 1.4} r={berry} fill={i % 2 ? '#c8401f' : '#ef6a2c'} />
           ))}
         </g>
       ))}
@@ -536,24 +680,23 @@ const SMALL_APPLES = [
   [-0.12, -0.84],
 ];
 
+const APPLE_COLORS: readonly Leaves[] = [
+  ['#3b6432', '#538341', '#76a556'],
+  ['#44672f', '#5d883d', '#80a952'],
+];
+
 /** Яблоня: низкая и раскидистая, кривой ствол, крона — пышный купол из нескольких шаров, крупные яблоки с бликом. */
 function AppleTree({ h, rng }: { h: number; rng: Rng }) {
-  const colors = pickFrom(
-    [
-      [PALETTE.leaf, PALETTE.leafDark, PALETTE.leafLight],
-      ['#669a55', '#568a48', '#76a860'],
-    ],
-    rng,
-  );
+  const [dark, mid, light] = pickFrom(APPLE_COLORS, rng);
   const w = Math.max(2, h * 0.11);
   const fruit = Math.max(1.2, h * 0.055);
-  // Шары кроны: два нижних по бокам темнее, сверху — светлее. Вместе — широкий купол с неровным краем.
+  // Шары кроны: слева снизу — тень, справа сверху — свет. Вместе — широкий купол с неровным краем.
   const balls = [
-    { x: -0.3, y: -0.52, r: 0.2, c: colors[1] },
-    { x: 0.31, y: -0.53, r: 0.19, c: colors[1] },
-    { x: 0, y: -0.62, r: 0.27, c: colors[0] },
-    { x: -0.18, y: -0.8, r: 0.18, c: colors[0] },
-    { x: 0.17, y: -0.79, r: 0.17, c: colors[2] },
+    { x: -0.3, y: -0.52, r: 0.2, c: dark },
+    { x: 0.31, y: -0.53, r: 0.19, c: mid },
+    { x: 0, y: -0.62, r: 0.27, c: mid },
+    { x: -0.18, y: -0.8, r: 0.18, c: mid },
+    { x: 0.17, y: -0.79, r: 0.17, c: light },
   ];
   const apples = [
     [-0.32, -0.5],
@@ -581,8 +724,8 @@ function AppleTree({ h, rng }: { h: number; rng: Rng }) {
         const y = ay! * h + (rng() - 0.5) * fruit;
         return (
           <g key={i}>
-            <circle cx={x} cy={y} r={fruit} fill={i === 3 ? '#e9a23b' : PALETTE.apple} />
-            <circle cx={x - fruit * 0.35} cy={y - fruit * 0.35} r={fruit * 0.3} fill="#ffffff" opacity="0.55" />
+            <circle cx={x} cy={y} r={fruit} fill={i === 3 ? '#f0a032' : PALETTE.apple} />
+            <circle cx={x + fruit * 0.35} cy={y - fruit * 0.35} r={fruit * 0.3} fill="#ffffff" opacity="0.55" />
           </g>
         );
       })}
@@ -599,10 +742,11 @@ function Sunflower({ size, rng }: { size: PlantSize; rng: Rng }) {
         const h = vary(rng, 14, 0.15);
         return (
           <g key={i}>
-            <line x1={x} y1={0} x2={x} y2={-h} stroke={PALETTE.hillNear} stroke-width="0.9" />
-            <ellipse cx={x + 1.6} cy={-h * 0.45} rx={1.8} ry={0.8} fill="#6c9c5e" transform={`rotate(-25 ${x + 1.6} ${-h * 0.45})`} />
-            <circle cx={x} cy={-h} r={2.6} fill="#f2c14e" />
-            <circle cx={x} cy={-h} r={1.2} fill="#7a4e2d" />
+            <line x1={x} y1={0} x2={x} y2={-h} stroke={STEM} stroke-width="0.9" />
+            <ellipse cx={x - 1.6} cy={-h * 0.35} rx={1.8} ry={0.8} fill={STEM_LEAF} transform={`rotate(25 ${x - 1.6} ${-h * 0.35})`} />
+            <ellipse cx={x + 1.6} cy={-h * 0.5} rx={1.8} ry={0.8} fill={STEM_LEAF_LIGHT} transform={`rotate(-25 ${x + 1.6} ${-h * 0.5})`} />
+            <circle cx={x} cy={-h} r={2.6} fill="#f6c330" />
+            <circle cx={x} cy={-h} r={1.2} fill="#66442c" />
           </g>
         );
       })}
@@ -618,7 +762,7 @@ export function PlantArt({ kind, size, seed }: { kind: PlantKind; size: PlantSiz
     case 'pine':
       return <Pine h={h * 1.1} rng={rng} />;
     case 'oak':
-      return <RoundCrown h={h} rng={rng} colors={pickFrom(OAK_COLORS, rng)} trunkW={Math.max(2, h * 0.11)} />;
+      return <Oak h={h} rng={rng} />;
     case 'birch':
       return <Birch h={h * 1.05} rng={rng} />;
     case 'willow':
@@ -626,13 +770,13 @@ export function PlantArt({ kind, size, seed }: { kind: PlantKind; size: PlantSiz
     case 'flowers':
       return <Flowers size={size} rng={rng} />;
     case 'bush':
-      return <Bush size={size} rng={rng} blossoms={null} />;
+      return <Bush size={size} rng={rng} />;
     case 'flax':
       return <Flax size={size} rng={rng} />;
     case 'hazel':
       return <Hazel h={h * 0.9} rng={rng} />;
     case 'lilac':
-      return <Bush size="large" rng={rng} blossoms={['#b58bd1', '#9b72c0', PALETTE.petalLilac]} />;
+      return <Lilac rng={rng} />;
     case 'rowan':
       return <Rowan h={h} rng={rng} />;
     case 'apple':

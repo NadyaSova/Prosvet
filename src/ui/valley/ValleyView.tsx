@@ -49,10 +49,10 @@ const { width: W, height: H } = WORLD;
 const VIEW_TOP = 24;
 
 const HILL_COLORS: Record<Band, string> = {
-  far: 'var(--color-hill-far)',
-  mid: 'var(--color-hill-mid)',
-  near: '#74a270',
-  front: 'var(--color-hill-near)',
+  far: PALETTE.valleyFar,
+  mid: PALETTE.valleyMid,
+  near: PALETTE.valleyNear,
+  front: PALETTE.valleyFront,
 };
 
 function hillPath(band: Band): string {
