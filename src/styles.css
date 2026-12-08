@@ -1,6 +1,7 @@
 /* Цвета — из эскиза docs/reference-valley.svg. Через переменные, чтобы позже добавить тёмную тему. */
 :root {
   --color-sky: #f4e7d4;
+  --color-valley-sky: #8ec6e7; /* верх неба в долине, как PALETTE.skyTop: видно, когда картина меньше окна */
   --color-sun: #f6c177;
   --color-fire: #e8833a;
   --color-log: #8a5a3b;
@@ -645,7 +646,7 @@ h2 {
   overflow-x: auto;
   overflow-y: hidden;
   border-radius: var(--radius-lg);
-  background: var(--color-sky);
+  background: var(--color-valley-sky);
   scrollbar-width: none;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
@@ -803,7 +804,7 @@ h2 {
   display: flex;
   overflow: auto;
   border-radius: var(--radius-lg);
-  background: var(--color-sky);
+  background: var(--color-valley-sky);
   scrollbar-width: none;
   overscroll-behavior: contain;
   touch-action: pan-x pan-y;

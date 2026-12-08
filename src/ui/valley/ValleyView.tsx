@@ -247,8 +247,14 @@ export function ValleyScene({
           <stop offset="1" stop-color="#cfcfd3" stop-opacity="0.9" />
         </linearGradient>
         {scene.landmarks.length > 0 && <LandmarkMistGradient />}
+        {/* Небо: голубое сверху, к горизонту (верх дальних холмов, y ≈ 112) — тёплый свет. */}
+        <linearGradient id="valley-sky" gradientUnits="userSpaceOnUse" x1="0" y1={VIEW_TOP} x2="0" y2="120">
+          <stop offset="0" stop-color={PALETTE.skyTop} />
+          <stop offset="0.55" stop-color={PALETTE.skyMid} />
+          <stop offset="1" stop-color={PALETTE.skyHorizon} />
+        </linearGradient>
       </defs>
-      <rect x="0" y="0" width={W} height={H} fill="var(--color-sky)" />
+      <rect x="0" y="0" width={W} height={H} fill="url(#valley-sky)" />
       <circle cx="292" cy="50" r="22" fill="var(--color-sun)" />
       <g fill={PALETTE.paper} opacity="0.7" aria-hidden="true">
         <ellipse cx="470" cy="58" rx="26" ry="7" />
