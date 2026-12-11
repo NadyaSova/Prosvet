@@ -2849,8 +2849,12 @@ textarea:focus {
   position: relative;
 }
 
-/* «поправить» в строке под названием — того же цвета и начертания, что строка; отличает пунктирное подчёркивание. */
-.reward__time .link-button.reward__link {
+/*
+ * «поправить» в строке под названием и «Как получить награду?» на экране героини — того же цвета и начертания,
+ * что строка; отличает пунктирное подчёркивание.
+ */
+.reward__time .link-button.reward__link,
+.hero-screen__rewards .link-button.reward__link {
   color: inherit;
   font-weight: inherit;
   text-decoration: underline dotted;
@@ -3841,4 +3845,53 @@ textarea:focus {
 
 .hero-screen__week {
   align-self: center;
+}
+
+/* Награды на экране героини: откуда берутся опыт, золото и звёзды. Спрятаны за ссылкой в карточке уровня. */
+.hero-screen__rewards {
+  margin-top: var(--space-1);
+}
+
+.rewards-guide p,
+.rewards-guide ul {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.rewards-guide ul {
+  padding-left: 1.2em;
+}
+
+.rewards-guide li + li {
+  margin-top: 2px;
+}
+
+.rewards-guide__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--title-sm);
+}
+
+/* Заголовок «Награды» и справа «Скрыть» — по одной базовой линии. */
+.rewards-guide__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.rewards-guide__head h2 {
+  margin-bottom: 0;
+}
+
+.rewards-guide__head .hero-screen__rewards {
+  margin-top: 0;
+}
+
+.rewards-guide__head + .rewards-guide__title {
+  margin-top: 0;
 }

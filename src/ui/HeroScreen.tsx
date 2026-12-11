@@ -1,6 +1,7 @@
-// Героиня: титул, уровень и опыт, плащ из перьев, уровни семи веток.
+// Героиня: титул, уровень и опыт, плащ из перьев, уровни семи веток, пояснение наград.
 // Открывается нажатием на карточку героини на главном экране.
 
+import { useState } from 'preact/hooks';
 import type { Feather } from '../logic/pigeons';
 import { cloakView } from '../logic/pigeons';
 import { levelInfo, titleFor, totalXp } from '../logic/progression';
@@ -8,10 +9,25 @@ import { BALANCE } from '../config/balance';
 import { BRANCHES, type PlayerState } from '../model/types';
 import { CloakArt } from './cloak-art';
 import { BackBar, BranchChip, Progress } from './common';
+import { RewardsGuide } from './RewardsGuide';
 import { go } from './router';
 
-/** lastWeek — на прошлой неделе было что подводить: внизу ссылка на её итоги. */
-export function HeroScreen({ player, feathers, lastWeek = false }: { player: PlayerState; feathers: readonly Feather[]; lastWeek?: boolean }) {
+/**
+ * lastWeek — на прошлой неделе было что подводить: внизу ссылка на её итоги.
+ * rewardsOpen — пояснение наград сразу раскрыто (для галереи); обычно оно спрятано за ссылкой.
+ */
+export function HeroScreen({
+  player,
+  feathers,
+  lastWeek = false,
+  rewardsOpen: rewardsOpenAtStart = false,
+}: {
+  player: PlayerState;
+  feathers: readonly Feather[];
+  lastWeek?: boolean;
+  rewardsOpen?: boolean;
+}) {
+  const [rewardsOpen, setRewardsOpen] = useState(rewardsOpenAtStart);
   const xp = totalXp(player.xp);
   const level = levelInfo(xp);
   const nextTitle = BALANCE.level.titles.find((t) => t.fromLevel > level.level);
@@ -57,7 +73,16 @@ export function HeroScreen({ player, feathers, lastWeek = false }: { player: Pla
             Следующий титул — «{nextTitle.title}», на {nextTitle.fromLevel}-м уровне
           </div>
         )}
+        {!rewardsOpen && (
+          <div class="muted small hero-screen__rewards">
+            <button type="button" class="link-button reward__link" aria-expanded={false} onClick={() => setRewardsOpen(true)}>
+              Как получить награду?
+            </button>
+          </div>
+        )}
       </section>
+
+      {rewardsOpen && <RewardsGuide onClose={() => setRewardsOpen(false)} />}
 
       <section class="card branches">
         <h2>Ветки</h2>
