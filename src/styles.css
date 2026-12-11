@@ -640,10 +640,10 @@ h2 {
   gap: var(--space-1);
 }
 
-/* Панорама: видно 380 единиц мира, остальное листается вбок. */
+/* Панорама: видно 253 единицы мира (VIEW_WIDTH), остальное листается вбок. */
 .valley {
   width: 100%;
-  aspect-ratio: 380 / 216;
+  aspect-ratio: 253 / 216;
   overflow-x: auto;
   overflow-y: hidden;
   border-radius: var(--radius-lg);
@@ -659,7 +659,7 @@ h2 {
 
 .valley__scene {
   display: block;
-  width: calc(100% * 960 / 380);
+  width: calc(100% * 960 / 253);
   height: 100%;
 }
 

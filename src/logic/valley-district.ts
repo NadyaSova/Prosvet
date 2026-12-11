@@ -7,8 +7,8 @@ import { createRng } from './rng';
 
 export const WORLD = { width: 960, height: 240 } as const;
 
-/** Сколько мировых единиц видно на одном экране телефона. Панорама — около 2,5 экрана. */
-export const VIEW_WIDTH = 380;
+/** Сколько мировых единиц видно на одном экране телефона. Панорама — около 3,8 экрана. */
+export const VIEW_WIDTH = 253;
 
 /** Лагерь в левой части: странница сидит у костра. */
 export const CAMP = { wandererX: 58, fireX: 96, y: 226 } as const;
