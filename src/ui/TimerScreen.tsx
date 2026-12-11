@@ -32,7 +32,7 @@ export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinish, o
       <BranchChip branch={timer.branch} />
       <h1 class="timer__title">{timer.title}</h1>
 
-      <div class={`timer__ring ${paused ? 'timer__ring--paused' : ''}`}>
+      <div class={`timer__ring ${over ? 'timer__ring--over' : ''} ${paused ? 'timer__ring--paused' : ''}`}>
         <svg viewBox="0 0 200 200" aria-hidden="true">
           <circle cx="100" cy="100" r={R} class="timer__track" />
           <circle

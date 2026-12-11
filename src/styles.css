@@ -1623,6 +1623,11 @@ body.no-scroll {
   transition: stroke-dashoffset 1s linear;
 }
 
+/* Переработка: время задания вышло, таймер считает дальше — кольцо золотое. */
+.timer__ring--over .timer__arc {
+  stroke: var(--color-gold);
+}
+
 .timer__ring--paused .timer__arc {
   stroke: var(--color-mist);
 }
