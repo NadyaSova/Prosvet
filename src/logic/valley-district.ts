@@ -7,8 +7,12 @@ import { createRng } from './rng';
 
 export const WORLD = { width: 960, height: 240 } as const;
 
-/** Сколько мировых единиц видно на одном экране телефона. Панорама — около 3,8 экрана. */
-export const VIEW_WIDTH = 253;
+/**
+ * Сколько мировых единиц видно на одном экране телефона. Панорама — около 4,4 экрана.
+ * Связано с обрезкой неба (VIEW_TOP в ValleyView.tsx) и пропорцией карточки (.valley в styles.css):
+ * VIEW_WIDTH / (WORLD.height − VIEW_TOP) = 218 / 186.
+ */
+export const VIEW_WIDTH = 218;
 
 /** Лагерь в левой части: странница сидит у костра. */
 export const CAMP = { wandererX: 58, fireX: 96, y: 226 } as const;
@@ -61,6 +65,14 @@ export function riverWidth(y: number): number {
 /** Масштаб по глубине: дальнее меньше. */
 export function depthScale(y: number): number {
   return 0.5 + (Math.min(Math.max(y, 112), 232) - 112) * (0.5 / 120);
+}
+
+/** Растения крупнее остальной долины во столько раз (11.12.2026). Размах в стороны (PLANT_REACH) — тоже. */
+export const PLANT_SCALE = 1.3;
+
+/** Масштаб растения на глубине y. */
+export function plantScale(y: number): number {
+  return depthScale(y) * PLANT_SCALE;
 }
 
 export interface Slot {

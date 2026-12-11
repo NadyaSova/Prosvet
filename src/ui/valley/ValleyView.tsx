@@ -1,4 +1,4 @@
-// Долина — панорама на 3,8 экрана, листается вбок. Крупно, с увеличением — ValleyScreen. Рисует только то, что дала модель (sceneOf):
+// Долина — панорама на 4,4 экрана, листается вбок. Крупно, с увеличением — ValleyScreen. Рисует только то, что дала модель (sceneOf):
 // рельеф и места — из logic/valley-district.ts, растения и редкости — из состояния долины.
 // Графику можно заменить (например, спрайтами), не трогая игровую логику. SPEC.md §12.3.
 
@@ -45,8 +45,14 @@ import { WandererArt } from './wanderer-art';
 import { PALETTE } from '../palette';
 
 const { width: W, height: H } = WORLD;
-/** Верх неба обрезан: в кадре от этой высоты. Пропорции кадра — в .valley (styles.css). */
-const VIEW_TOP = 24;
+/**
+ * Верх неба обрезан: в кадре от этой высоты. Пропорции кадра — в .valley (styles.css);
+ * поменяли VIEW_TOP — поменять и VIEW_WIDTH (logic/valley-district.ts), чтобы карточка осталась прежней.
+ */
+const VIEW_TOP = 54;
+
+/** Рассвет: солнце встаёт слева, в ложбине дальних холмов; нижнюю половину закрывают холмы. */
+const SUN = { x: 46, y: hillTop('far', 46) + 1, r: 20 } as const;
 
 const HILL_COLORS: Record<Band, string> = {
   far: PALETTE.valleyFar,
@@ -165,10 +171,15 @@ export function focusOf(valley: ValleyState, fresh: string | null): { x: number;
 export function ValleyView(props: SceneProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Панорама открывается там, где выросло последнее.
+  // Панорама открывается с левого края, с лагерем (11.12.2026). Только что выросшее — исключение:
+  // панорама листается к нему, чтобы рост был виден.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    if (!props.fresh) {
+      el.scrollLeft = 0;
+      return;
+    }
     const k = el.clientWidth / VIEW_WIDTH;
     el.scrollLeft = Math.max(0, focusOf(props.valley, props.fresh).x * k - el.clientWidth / 2);
   }, [props.fresh]);
@@ -253,21 +264,27 @@ export function ValleyScene({
           <stop offset="0.55" stop-color={PALETTE.skyMid} />
           <stop offset="1" stop-color={PALETTE.skyHorizon} />
         </linearGradient>
+        {/* Свет рассвета вокруг солнца: тает к краям. */}
+        <radialGradient id="valley-dawn">
+          <stop offset="0" style={{ stopColor: 'var(--color-sun)', stopOpacity: 0.55 }} />
+          <stop offset="1" style={{ stopColor: 'var(--color-sun)', stopOpacity: 0 }} />
+        </radialGradient>
       </defs>
       <rect x="0" y="0" width={W} height={H} fill="url(#valley-sky)" />
-      <circle cx="292" cy="50" r="22" fill="var(--color-sun)" />
+      <ellipse cx={SUN.x} cy={SUN.y} rx="150" ry="56" fill="url(#valley-dawn)" />
+      <circle cx={SUN.x} cy={SUN.y} r={SUN.r} fill="var(--color-sun)" />
       <g fill={PALETTE.paper} opacity="0.7" aria-hidden="true">
-        <ellipse cx="470" cy="58" rx="26" ry="7" />
-        <ellipse cx="488" cy="53" rx="14" ry="7" />
-        <ellipse cx="690" cy="72" rx="30" ry="8" />
-        <ellipse cx="708" cy="66" rx="16" ry="8" />
-        <ellipse cx="880" cy="50" rx="22" ry="6" />
+        <ellipse cx="470" cy="72" rx="26" ry="7" />
+        <ellipse cx="488" cy="67" rx="14" ry="7" />
+        <ellipse cx="690" cy="86" rx="30" ry="8" />
+        <ellipse cx="708" cy="80" rx="16" ry="8" />
+        <ellipse cx="880" cy="66" rx="22" ry="6" />
       </g>
       <g fill="none" stroke="#7a6e62" stroke-width="1.2">
-        <path d="M182 34 q6 -6 12 0 q6 -6 12 0" />
-        <path d="M64 58 q3.5 -3.5 7 0 q3.5 -3.5 7 0" />
-        <path d="M540 40 q4 -4 8 0 q4 -4 8 0" />
-        <path d="M780 30 q5 -5 10 0 q5 -5 10 0" />
+        <path d="M150 72 q6 -6 12 0 q6 -6 12 0" />
+        <path d="M84 84 q3.5 -3.5 7 0 q3.5 -3.5 7 0" />
+        <path d="M540 66 q4 -4 8 0 q4 -4 8 0" />
+        <path d="M780 62 q5 -5 10 0 q5 -5 10 0" />
       </g>
       {scene.decor.filter((d) => d.kind === 'rainbow').map((d) => (
         <g key={d.id} class={d.id === fresh ? 'decor--new' : undefined}>

@@ -1,5 +1,5 @@
 // Долина крупно (#/valley): во весь экран, листается во все стороны, увеличивается щипком двумя пальцами
-// или кнопками «+» и «−». Открывается там, где выросло последнее. Здесь же можно посадить семена из запаса:
+// или кнопками «+» и «−». Открывается с левого края, с лагерем. Здесь же можно посадить семена из запаса:
 // экран сам подъезжает к новому растению, и оно растёт крупно. Если картина ниже окна, она стоит внизу,
 // а сверху — то же небо.
 //
@@ -118,8 +118,10 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     setScale(to);
   }
 
+  // С левого края, с лагерем (11.12.2026). Исключения: только что выросшее — чтобы рост был виден;
+  // выбор места для семени — там, где выросло последнее, у свободных мест.
   function recenter(el: HTMLElement, s: number) {
-    el.scrollLeft = Math.max(0, focusOf(valley, fresh).x * s - el.clientWidth / 2);
+    el.scrollLeft = fresh || item ? Math.max(0, focusOf(valley, fresh).x * s - el.clientWidth / 2) : 0;
     el.scrollTop = el.scrollHeight;
   }
 
@@ -140,7 +142,7 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     });
   }, [fresh]);
 
-  // Первый показ и поворот: начальный масштаб, на последнем выросшем.
+  // Первый показ и поворот: начальный масштаб, с левого края (см. recenter).
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el) return;

@@ -22,7 +22,7 @@ style.textContent = `
   .gallery { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; gap: 16px; }
   .gallery figure { margin: 0; text-align: center; }
   .gallery svg { display: block; width: 100%; height: auto; }
-  .gallery .valley .valley__scene { width: calc(100% * 960 / 253); height: 100%; }
+  .gallery .valley .valley__scene { width: calc(100% * 960 / 218); height: 100%; }
   .gallery svg.valley__scene[style] { max-width: none; }
   .gallery__row-title { margin: 8px 0 4px; font-size: 16px; }
   .gallery__grid { display: grid; gap: 16px; }

@@ -26,7 +26,6 @@ import type { Rng } from './rng';
 import {
   CAMP_SPOTS,
   DECOR_ANCHORS,
-  depthScale,
   FRONT_GARDEN_SITES,
   GARDEN_SITES,
   gardenBlocksLandmark,
@@ -37,6 +36,7 @@ import {
   landmarkHalfWidth,
   MIST_START_X,
   PLANT_REACH,
+  plantScale,
   riverX,
   slotsUnder,
   slotsUnderGarden,
@@ -144,7 +144,7 @@ export type PlantToPlace = Pick<ValleyPlant, 'kind' | 'size' | 'seed'> & { id?: 
 
 /** Размах растения в стороны на этом месте, в единицах мира. */
 function reach(kind: PlantKind, size: PlantSize, slot: number): number {
-  return PLANT_REACH[kind][size] * depthScale(SLOTS[slot]!.y);
+  return PLANT_REACH[kind][size] * plantScale(SLOTS[slot]!.y);
 }
 
 /**
@@ -664,7 +664,7 @@ export function sceneOf(v: ValleyState, bosses: readonly Boss[] = []): ValleySce
     .filter((p) => SLOTS[p.slot])
     .map((p) => {
       const s = SLOTS[p.slot]!;
-      return { ...p, x: s.x, y: s.y, depth: s.y, scale: depthScale(s.y) };
+      return { ...p, x: s.x, y: s.y, depth: s.y, scale: plantScale(s.y) };
     })
     .sort((a, b) => a.y - b.y);
   const perAnchor = new Map<string, number>();
