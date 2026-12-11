@@ -1,7 +1,8 @@
-// Экран идущего таймера. SPEC.md §7.3: одна пауза, «Закончила раньше», отмена без штрафа.
+// Экран идущего таймера. SPEC.md §7.3: пауз сколько угодно, «Закончила раньше», отмена без штрафа.
+// После конца запланированного времени таймер считает переработку: часы показывают «+мм:сс», кнопка — «Закончила».
 
 import type { RunningTask } from '../logic/game';
-import { canPause, elapsedMs, remainingMs } from '../logic/timer';
+import { canPause, elapsedMs, isFinished, overtimeMs, remainingMs } from '../logic/timer';
 import { BranchChip } from './common';
 import { clockText } from './format';
 
@@ -11,7 +12,8 @@ interface Props {
   phrase: string;
   onPause: () => void;
   onResume: () => void;
-  onFinishEarly: () => void;
+  /** «Закончила раньше» или, после конца запланированного времени, «Закончила». */
+  onFinish: () => void;
   onCancel: () => void;
   /** Задание про журнал: открыть Летопись, не останавливая таймер. */
   onJournal?: () => void;
@@ -20,9 +22,10 @@ interface Props {
 const R = 88;
 const CIRCLE = 2 * Math.PI * R;
 
-export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinishEarly, onCancel, onJournal }: Props) {
+export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinish, onCancel, onJournal }: Props) {
   const paused = timer.pausedAt !== null;
-  const done = elapsedMs(timer, now) / timer.durationMs;
+  const over = isFinished(timer, now);
+  const done = Math.min(1, elapsedMs(timer, now) / timer.durationMs);
 
   return (
     <main class="screen timer">
@@ -43,7 +46,8 @@ export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinishEar
           />
         </svg>
         <div class="timer__center">
-          <div class="timer__clock">{clockText(remainingMs(timer, now))}</div>
+          <div class="timer__clock">{over ? `+${clockText(overtimeMs(timer, now))}` : clockText(remainingMs(timer, now))}</div>
+          {over && <div class="muted small">сверх плана</div>}
           {paused && <div class="muted small">на паузе</div>}
         </div>
       </div>
@@ -56,25 +60,34 @@ export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinishEar
             Открыть Летопись
           </button>
         )}
+        {over && (
+          <button type="button" class="button" onClick={onFinish}>
+            Закончила
+          </button>
+        )}
         {paused ? (
-          <button type="button" class="button" onClick={onResume}>
+          <button type="button" class={over ? 'button button--secondary' : 'button'} onClick={onResume}>
             Продолжить
           </button>
         ) : (
-          <button type="button" class="button" disabled={!canPause(timer, now)} onClick={onPause}>
-            {timer.pausesUsed > 0 ? 'Пауза уже была' : 'Пауза'}
+          <button type="button" class={over ? 'button button--secondary' : 'button'} disabled={!canPause(timer, now)} onClick={onPause}>
+            Пауза
           </button>
         )}
-        <button type="button" class="button button--secondary" onClick={onFinishEarly}>
-          Закончила раньше
-        </button>
+        {!over && (
+          <button type="button" class="button button--secondary" onClick={onFinish}>
+            Закончила раньше
+          </button>
+        )}
         <button type="button" class="link-button" onClick={onCancel}>
           Отменить задание
         </button>
       </div>
 
       <p class="muted small timer__hint">
-        Можно свернуть приложение или выключить экран — время считается. Пауза — одна на задание.
+        {over
+          ? 'Время задания вышло, таймер считает дальше — всё сверх плана тоже засчитается.'
+          : 'Можно свернуть приложение или выключить экран — время считается. И после конца тоже: переработка засчитается.'}
       </p>
     </main>
   );

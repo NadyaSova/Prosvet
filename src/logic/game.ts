@@ -47,9 +47,9 @@ import { dayOf } from './time';
 import {
   correctSettlement,
   endsAt,
-  isFinished,
   pauseTimer,
   plannedMinutes,
+  reachedLimit,
   resumeTimer,
   settleTimer,
   startTimer,
@@ -80,7 +80,7 @@ export interface CompletedTask {
   plannedMinutes?: number;
   /** false — «закончила раньше». */
   full: boolean;
-  /** Время вышло, пока приложение было закрыто. */
+  /** Таймер дошёл до предела, пока приложение было закрыто, и засчитался сам. */
   whileAway: boolean;
   /** Что выросло в долине. null — район уже полон. */
   planted: ValleyPlant | null;
@@ -214,9 +214,9 @@ function withPlant(
 }
 
 /**
- * Завершает таймерное задание: время вышло — полная награда с картой добычи;
- * «закончила раньше» — награда за отработанные минуты, без карты.
- * Если время вышло раньше now (приложение было закрыто), задание засчитывается в день, когда время вышло.
+ * Завершает таймерное задание: запланированное время отработано — полная награда с картой добычи,
+ * за все минуты вместе с переработкой; «закончила раньше» — награда за отработанные минуты, без карты.
+ * Забытый таймер (дошёл до предела) засчитывается в день, когда кончилось запланированное время.
  * fix.minutes — время, поправленное пользователем (docs/phase2-plan.md §3): засчитывается оно, а не измеренное.
  * fix.answer — ответ на вопрос при остановке (§4): бонус сверх награды за время, если ответ к вопросу этого задания.
  * Чтобы поправить уже засчитанное, интерфейс повторяет вызов на состоянии до завершения с тем же сидом генератора.
@@ -234,7 +234,7 @@ export function finishTimedTask(
   const measured = settleTimer(t, now);
   if (!measured) return null;
   const settled = fix.minutes === undefined ? measured : correctSettlement(t, fix.minutes);
-  const at = isFinished(t, now) ? Math.min(now, endsAt(t) ?? now) : now;
+  const at = reachedLimit(t, now) ? Math.min(now, endsAt(t) ?? now) : now;
   const ask = templates.find((x) => x.id === t.templateId)?.ask;
   const completion: Completion = {
     kind: 'timed',
@@ -322,7 +322,7 @@ export function completeDoneTask(
 }
 
 /**
- * При открытии приложения и при возвращении в него: засчитывает таймер, если время вышло,
+ * При открытии приложения и при возвращении в него: засчитывает забытый таймер (дошёл до предела),
  * проверяет серию (сгоревшие поленья, прерванная серия) и приводит доску в порядок.
  * fix — поправленное время таймера и ответ на вопрос при остановке (см. finishTimedTask).
  */
@@ -335,7 +335,7 @@ export function onOpen(
 ): { state: GameState; done: CompletedTask | null; news: StreakNews } {
   let next = state;
   let done: CompletedTask | null = null;
-  if (next.timer && isFinished(next.timer, now)) {
+  if (next.timer && reachedLimit(next.timer, now)) {
     const r = finishTimedTask(next, templates, now, rng, fix)!;
     next = r.state;
     done = { ...r.done, whileAway: true };

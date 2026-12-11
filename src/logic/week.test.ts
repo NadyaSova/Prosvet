@@ -85,11 +85,12 @@ describe('журнал дней', () => {
     expect(p.days[0]!.minutes).toEqual({ threads: 20 });
   });
 
-  it('таймер, закончившийся при закрытом приложении, — в день, когда вышло время', () => {
+  it('забытый таймер, дошедший до предела при закрытом приложении, — в день, когда вышло время', () => {
     const start = at(2026, 11, 28, 23); // суббота, 23:00 — время вышло в 23:30
     const s = startTimedTask(game(), { templateId: 'x', title: 'Учёба', branch: 'craft', minutes: 30 }, start);
     const r = finishTimedTask(s, [], at(2026, 11, 29, 9), createRng(1))!;
-    expect(r.state.player.days).toEqual([{ day: SUN + 6, minutes: { craft: 30 }, done: { craft: 1 } }]);
+    const max = BALANCE.timer.maxMinutes;
+    expect(r.state.player.days).toEqual([{ day: SUN + 6, minutes: { craft: max }, done: { craft: 1 } }]);
   });
 
   it('подход к боссу — минуты ветки босса', () => {

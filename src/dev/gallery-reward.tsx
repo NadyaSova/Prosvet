@@ -25,8 +25,9 @@ interface Case {
 
 const CASES: Case[] = [
   { label: 'Время вышло (30 из 30)', after: 30 },
+  { label: 'Переработка: «Закончила» на 42-й минуте', after: 42 },
   { label: '«Закончила раньше» на 12-й минуте', after: 12 },
-  { label: 'Время вышло, пока приложение было закрыто', after: 300, whileAway: true },
+  { label: 'Забытый таймер дошёл до предела, пока приложение было закрыто', after: 300, whileAway: true },
 ];
 
 function started(): GameState {

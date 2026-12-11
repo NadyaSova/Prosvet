@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../config/balance';
 import {
   CORRECTION_MAX,
   CORRECTION_MIN,
@@ -8,7 +9,10 @@ import {
   nudgeMinutes,
   endsAt,
   isFinished,
+  limitAt,
+  overtimeMs,
   pauseTimer,
+  reachedLimit,
   remainingMs,
   resumeTimer,
   settleTimer,
@@ -26,13 +30,36 @@ describe('таймер по меткам времени', () => {
     expect(endsAt(t)).toBe(T0 + 15 * MIN);
   });
 
-  it('заканчивается ровно по истечении времени, даже если приложение было закрыто', () => {
+  it('запланированное время кончается ровно по истечении, даже если приложение было закрыто', () => {
     const t = startTimer('x', 15, T0);
     expect(isFinished(t, T0 + 15 * MIN - 1)).toBe(false);
     expect(isFinished(t, T0 + 15 * MIN)).toBe(true);
-    // Открыла через 3 часа — таймер просто закончен, без переполнения.
-    expect(elapsedMs(t, T0 + 180 * MIN)).toBe(15 * MIN);
-    expect(settleTimer(t, T0 + 180 * MIN)).toEqual({ minutes: 15, full: true });
+    expect(settleTimer(t, T0 + 15 * MIN)).toEqual({ minutes: 15, full: true });
+  });
+
+  it('после конца считает переработку: целые минуты сверх плана засчитываются', () => {
+    const t = startTimer('x', 15, T0);
+    expect(remainingMs(t, T0 + 20 * MIN)).toBe(0);
+    expect(overtimeMs(t, T0 + 20 * MIN)).toBe(5 * MIN);
+    expect(settleTimer(t, T0 + 27 * MIN + 59_000)).toEqual({ minutes: 27, full: true });
+    expect(reachedLimit(t, T0 + 27 * MIN)).toBe(false);
+  });
+
+  it('дальше предела не считает: забытый таймер', () => {
+    const t = startTimer('x', 15, T0);
+    const max = BALANCE.timer.maxMinutes;
+    expect(limitAt(t)).toBe(T0 + max * MIN);
+    expect(reachedLimit(t, T0 + max * MIN - 1)).toBe(false);
+    expect(reachedLimit(t, T0 + max * MIN)).toBe(true);
+    expect(elapsedMs(t, T0 + 10 * max * MIN)).toBe(max * MIN);
+    expect(settleTimer(t, T0 + 10 * max * MIN)).toEqual({ minutes: max, full: true });
+  });
+
+  it('задание длиннее предела считает своё время, без переработки', () => {
+    const long = BALANCE.timer.maxMinutes + 60;
+    const t = startTimer('x', long, T0);
+    expect(reachedLimit(t, T0 + long * MIN - 1)).toBe(false);
+    expect(settleTimer(t, T0 + 2 * long * MIN)).toEqual({ minutes: long, full: true });
   });
 
   it('часы, переведённые назад, не дают отрицательного времени', () => {
@@ -53,17 +80,26 @@ describe('пауза', () => {
     expect(endsAt(t)).toBe(T0 + 30 * MIN);
   });
 
-  it('разрешена только одна пауза', () => {
+  it('пауз сколько угодно, все вычитаются', () => {
     let t = startTimer('x', 15, T0);
-    expect(canPause(t, T0 + MIN)).toBe(true);
     t = resumeTimer(pauseTimer(t, T0 + MIN), T0 + 2 * MIN);
-    expect(canPause(t, T0 + 3 * MIN)).toBe(false);
-    expect(() => pauseTimer(t, T0 + 3 * MIN)).toThrow();
+    t = resumeTimer(pauseTimer(t, T0 + 3 * MIN), T0 + 10 * MIN);
+    expect(canPause(t, T0 + 11 * MIN)).toBe(true);
+    t = pauseTimer(t, T0 + 11 * MIN);
+    expect(elapsedMs(t, T0 + 99 * MIN)).toBe(3 * MIN);
   });
 
-  it('нельзя поставить на паузу закончившийся таймер', () => {
+  it('паузу можно поставить и в переработке', () => {
+    let t = startTimer('x', 5, T0);
+    expect(canPause(t, T0 + 8 * MIN)).toBe(true);
+    t = resumeTimer(pauseTimer(t, T0 + 8 * MIN), T0 + 30 * MIN);
+    expect(overtimeMs(t, T0 + 31 * MIN)).toBe(4 * MIN);
+    expect(limitAt(t)).toBe(T0 + 22 * MIN + BALANCE.timer.maxMinutes * MIN);
+  });
+
+  it('нельзя поставить на паузу таймер, дошедший до предела', () => {
     const t = startTimer('x', 5, T0);
-    expect(canPause(t, T0 + 5 * MIN)).toBe(false);
+    expect(canPause(t, T0 + BALANCE.timer.maxMinutes * MIN)).toBe(false);
   });
 });
 

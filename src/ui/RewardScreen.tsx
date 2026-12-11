@@ -81,7 +81,7 @@ function LootFace({ loot, converted, phrase }: { loot: Loot; converted: boolean;
 /** Строка над названием: «Засчитано» — и что время вышло без тебя. */
 function kickerOf(reward: ShownReward): string {
   if (reward.boss) return 'Подход засчитан';
-  return reward.whileAway ? 'Время вышло, пока тебя не было. Засчитано' : 'Засчитано';
+  return reward.whileAway ? 'Таймер долго шёл без тебя и остановился сам. Засчитано' : 'Засчитано';
 }
 
 /** Что изменилось у босса после подхода: туман или место. */
@@ -100,11 +100,14 @@ function correctionHint(reward: ShownReward, minutes: number): string {
   return `Задание было на ${minutesText(planned)}. ${minutes >= planned ? 'Засчитается полностью, с картой добычи.' : 'Меньше — без карты добычи.'}`;
 }
 
-/** Засчитанное время под названием: «25 минут», «12 минут из 30». Без таймера — ничего. */
+/** Засчитанное время под названием: «25 минут», «12 минут из 30», «42 минуты, план — 30». Без таймера — ничего. */
 function timeOf(reward: ShownReward): string | undefined {
   const { minutes, plannedMinutes } = reward;
   if (minutes === undefined) return undefined;
-  return `${minutesText(minutes)}${minutes < (plannedMinutes ?? 0) ? ` из ${plannedMinutes}` : ''}`;
+  const planned = plannedMinutes ?? minutes;
+  if (minutes < planned) return `${minutesText(minutes)} из ${planned}`;
+  if (minutes > planned) return `${minutesText(minutes)}, план — ${planned}`;
+  return minutesText(minutes);
 }
 
 /**

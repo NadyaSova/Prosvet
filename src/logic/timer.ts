@@ -1,6 +1,8 @@
 // Таймер задания. SPEC.md §7.3.
 // Время считается по сохранённым меткам, а не по setInterval: таймер переживает блокировку экрана,
 // сворачивание и перезагрузку страницы. Все функции получают текущее время параметром.
+// Решение пользователя 11.12.2026: пауз сколько угодно; после конца запланированного времени таймер
+// считает дальше — переработка засчитывается, пока всё время не дойдёт до BALANCE.timer.maxMinutes.
 
 import { BALANCE } from '../config/balance';
 
@@ -14,13 +16,12 @@ export interface TimerState {
   pausedAt: number | null;
   /** Сколько всего длились завершённые паузы. */
   pausedMs: number;
-  pausesUsed: number;
 }
 
 export interface TimerSettlement {
   /** Засчитанные минуты. */
   minutes: number;
-  /** true — таймер дошёл до конца; false — «закончила раньше». */
+  /** true — запланированное время отработано; false — «закончила раньше». */
   full: boolean;
 }
 
@@ -31,38 +32,60 @@ export function startTimer(templateId: string, minutes: number, now: number): Ti
     durationMs: minutes * MS_PER_MINUTE,
     pausedAt: null,
     pausedMs: 0,
-    pausesUsed: 0,
   };
 }
 
-/** Отработанное время (без пауз), не больше длительности и не меньше нуля. */
+/** Дольше таймер не считает: забытый таймер. Задание длиннее предела считает только своё время. */
+export function limitMs(t: TimerState): number {
+  return Math.max(t.durationMs, BALANCE.timer.maxMinutes * MS_PER_MINUTE);
+}
+
+/** Отработанное время (без пауз), вместе с переработкой; не больше предела и не меньше нуля. */
 export function elapsedMs(t: TimerState, now: number): number {
   const until = t.pausedAt ?? now;
   const raw = until - t.startedAt - t.pausedMs;
-  return Math.min(t.durationMs, Math.max(0, raw));
+  return Math.min(limitMs(t), Math.max(0, raw));
 }
 
+/** Сколько осталось до конца запланированного времени; после конца — 0. */
 export function remainingMs(t: TimerState, now: number): number {
-  return t.durationMs - elapsedMs(t, now);
+  return Math.max(0, t.durationMs - elapsedMs(t, now));
 }
 
+/** Переработка: сколько отработано сверх запланированного. */
+export function overtimeMs(t: TimerState, now: number): number {
+  return Math.max(0, elapsedMs(t, now) - t.durationMs);
+}
+
+/** Запланированное время отработано. Таймер при этом идёт дальше. */
 export function isFinished(t: TimerState, now: number): boolean {
-  return remainingMs(t, now) <= 0;
+  return elapsedMs(t, now) >= t.durationMs;
 }
 
-/** Когда таймер закончится (для уведомления и для награды, если приложение было закрыто). null — на паузе. */
+/** Таймер дошёл до предела и больше не считает: задание засчитывается само. */
+export function reachedLimit(t: TimerState, now: number): boolean {
+  return elapsedMs(t, now) >= limitMs(t);
+}
+
+/** Когда закончится запланированное время (для уведомления). null — на паузе. */
 export function endsAt(t: TimerState): number | null {
   if (t.pausedAt !== null) return null;
   return t.startedAt + t.pausedMs + t.durationMs;
 }
 
+/** Когда таймер дойдёт до предела. null — на паузе. */
+export function limitAt(t: TimerState): number | null {
+  if (t.pausedAt !== null) return null;
+  return t.startedAt + t.pausedMs + limitMs(t);
+}
+
 export function canPause(t: TimerState, now: number): boolean {
-  return t.pausedAt === null && t.pausesUsed < BALANCE.timer.maxPauses && !isFinished(t, now);
+  return t.pausedAt === null && !reachedLimit(t, now);
 }
 
 export function pauseTimer<T extends TimerState>(t: T, now: number): T {
   if (!canPause(t, now)) throw new Error('Паузу сейчас поставить нельзя');
-  return { ...t, pausedAt: now, pausesUsed: t.pausesUsed + 1 };
+  return { ...t, pausedAt: now };
 }
 
 export function resumeTimer<T extends TimerState>(t: T, now: number): T {
@@ -102,12 +125,13 @@ export function nudgeMinutes(minutes: number, dir: 1 | -1): number {
 }
 
 /**
- * Итог таймера: дошёл до конца — все минуты; закончила раньше — целые отработанные минуты.
+ * Итог таймера: запланированное время отработано — оно и целые минуты переработки;
+ * закончила раньше — целые отработанные минуты.
  * null — отработано меньше минимума, засчитывать нечего (как отмена).
  */
 export function settleTimer(t: TimerState, now: number): TimerSettlement | null {
-  if (isFinished(t, now)) return { minutes: plannedMinutes(t), full: true };
   const minutes = Math.floor(elapsedMs(t, now) / MS_PER_MINUTE);
+  if (isFinished(t, now)) return { minutes: Math.max(plannedMinutes(t), minutes), full: true };
   if (minutes < BALANCE.timer.minPartialMinutes) return null;
   return { minutes, full: false };
 }

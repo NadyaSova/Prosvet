@@ -106,7 +106,12 @@ describe('старые данные без новых полей', () => {
     const base = { templateId: 'x', startedAt: NOW, durationMs: 60_000 };
     expect(normalizeTimer(base)).toBeNull();
     expect(normalizeTimer({ ...base, title: 'Задание', branch: 'нет такой' })).toBeNull();
-    expect(normalizeTimer({ ...base, title: 'Задание', branch: 'hunt' })).toMatchObject({ pausesUsed: 0, branch: 'hunt' });
+    expect(normalizeTimer({ ...base, title: 'Задание', branch: 'hunt' })).toMatchObject({ pausedMs: 0, branch: 'hunt' });
+  });
+
+  it('у старого таймера убирается счётчик пауз', () => {
+    const old = { templateId: 'x', startedAt: NOW, durationMs: 60_000, title: 'Задание', branch: 'hunt', pausesUsed: 1 };
+    expect(normalizeTimer(old)).not.toHaveProperty('pausesUsed');
   });
 });
 
@@ -151,7 +156,7 @@ describe('сохранение игры', () => {
   it('игрок, доска, таймер и запись журнала пишутся вместе', async () => {
     const db = await freshDb();
     await loadAppData(db, NOW);
-    const timer = { templateId: 'x', title: 'Задание', branch: 'hunt' as const, startedAt: NOW, durationMs: 60_000, pausedAt: null, pausedMs: 0, pausesUsed: 0 };
+    const timer = { templateId: 'x', title: 'Задание', branch: 'hunt' as const, startedAt: NOW, durationMs: 60_000, pausedAt: null, pausedMs: 0 };
     await saveGame(db, { player: { ...createPlayer(), gold: 5 }, board: { taskIds: ['a'], rerolls: null }, timer, valley: emptyValley() }, { achievement: achievement('j', NOW) });
     const data = await loadAppData(db, NOW);
     expect(data.player.gold).toBe(5);

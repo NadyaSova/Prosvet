@@ -178,7 +178,9 @@ export function normalizeTimer(raw: unknown): RunningTask | null {
   ) {
     return null;
   }
-  return { pausedAt: null, pausedMs: 0, pausesUsed: 0, ...raw, branch: migrateBranch(raw.branch) } as RunningTask;
+  // pausesUsed — счётчик пауз, пока пауза была одна (до 11.12.2026): больше не нужен.
+  const { pausesUsed: _pauses, ...rest } = raw;
+  return { pausedAt: null, pausedMs: 0, ...rest, branch: migrateBranch(raw.branch) } as RunningTask;
 }
 
 function normalizeLook(raw: unknown): PigeonLook | null {

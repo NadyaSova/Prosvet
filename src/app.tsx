@@ -39,7 +39,7 @@ import { dueWeek, hasContent, setWish, weekStart, weekSummary, wishFor, WEEK_DAY
 import { mergeTemplates } from './logic/tasks';
 import { createRng, randomSeed } from './logic/rng';
 import { dayOf } from './logic/time';
-import { endsAt, isFinished, settleTimer } from './logic/timer';
+import { endsAt, isFinished, limitAt, reachedLimit, settleTimer } from './logic/timer';
 import type { Achievement, Boss, Branch, Day, Finding, LoftState, Pigeon, Settings, ShopState, StopAnswer, TaskTemplate, WeekState } from './model/types';
 import { requestPersistence, type Persistence } from './storage/browser';
 import { openProsvetDb, type ProsvetDb } from './storage/db';
@@ -439,18 +439,30 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     startReminder().catch(() => {});
   }, []);
 
-  // Конец таймера, пока приложение открыто или свёрнуто, но ещё в памяти.
+  // Пока приложение открыто или свёрнуто, но ещё в памяти: сигнал, когда кончилось запланированное время
+  // (таймер идёт дальше, считает переработку), и засчёт, когда таймер дошёл до предела.
   useEffect(() => {
     const t = game.timer;
     const end = t && endsAt(t);
-    if (!end) return;
-    const id = setTimeout(() => {
-      const current = gameRef.current.timer;
-      if (!current || !isFinished(current, Date.now())) return;
-      const done = finishTimer();
-      if (done) void signalTimerEnd(done.title);
-    }, Math.max(0, end - Date.now()) + 50);
-    return () => clearTimeout(id);
+    const limit = t && limitAt(t);
+    if (!t || !end || !limit) return;
+    const ids: ReturnType<typeof setTimeout>[] = [];
+    // После паузы в переработке конец уже позади — второй раз не сигналим.
+    if (end > Date.now()) {
+      ids.push(
+        setTimeout(() => {
+          const current = gameRef.current.timer;
+          if (current && isFinished(current, Date.now())) void signalTimerEnd(current.title);
+        }, end - Date.now() + 50),
+      );
+    }
+    ids.push(
+      setTimeout(() => {
+        const current = gameRef.current.timer;
+        if (current && reachedLimit(current, Date.now())) finishTimer();
+      }, Math.max(0, limit - Date.now()) + 50),
+    );
+    return () => ids.forEach(clearTimeout);
   }, [game.timer]);
 
   function startTimed(task: { templateId: string; title: string; branch: Branch; minutes: number }) {
@@ -991,7 +1003,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
         phrase={startPhrase}
         onPause={() => commit(pauseTask(gameRef.current, Date.now()))}
         onResume={() => commit(resumeTask(gameRef.current, Date.now()))}
-        onFinishEarly={finishEarly}
+        onFinish={finishEarly}
         onCancel={cancel}
       />
     );

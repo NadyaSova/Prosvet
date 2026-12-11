@@ -141,11 +141,25 @@ describe('таймерное задание', () => {
     g = pauseTask(g, NOW + 2 * MIN);
     g = resumeTask(g, NOW + 62 * MIN);
     const r = finishTimedTask(g, DEFAULT_TASKS, NOW + 66 * MIN, PHRASE)!;
-    expect(r.done.minutes).toBe(Math.min(6, r.done.plannedMinutes!));
+    expect(r.done.minutes).toBe(6);
     const cancelled = cancelTask(g);
     expect(cancelled.timer).toBeNull();
     expect(cancelled.player).toBe(g.player);
     expect(cancelled.board).toBe(g.board);
+  });
+
+  it('переработка: полная награда с картой добычи за все минуты, день — когда закончила', () => {
+    const evening = new Date(2026, 10, 23, 23, 0).getTime();
+    const g = startTimedTask(newGame(), { templateId: 'once', title: 'Отклик', branch: 'call', minutes: 30 }, evening);
+    const after = evening + 75 * MIN;
+    expect(onOpen(g, DEFAULT_TASKS, after, PHRASE).done).toBeNull();
+    const r = finishTimedTask(g, DEFAULT_TASKS, after, PHRASE)!;
+    expect(r.done.minutes).toBe(75);
+    expect(r.done.plannedMinutes).toBe(30);
+    expect(r.done.full).toBe(true);
+    expect(r.done.report.loot).not.toBeNull();
+    expect(r.state.player.xp.call).toBe(75);
+    expect(r.state.player.streak.lastActiveDay).toBe(dayOf(after));
   });
 
   it('разовое задание вне доски не меняет доску', () => {
@@ -202,7 +216,7 @@ describe('правка времени при остановке', () => {
 });
 
 describe('открытие приложения', () => {
-  it('время вышло, пока приложение было закрыто, — награда при открытии, день — когда время вышло', () => {
+  it('забытый таймер дошёл до предела, пока приложение было закрыто, — награда при открытии, день — когда время вышло', () => {
     // Таймер запущен поздно вечером, закончился до полуночи, приложение открыли утром.
     const evening = new Date(2026, 10, 23, 23, 0).getTime();
     const g = startTimedTask(newGame(), { templateId: 'once', title: 'Вечернее', branch: 'call', minutes: 30 }, evening);
@@ -210,6 +224,7 @@ describe('открытие приложения', () => {
     const r = onOpen(g, DEFAULT_TASKS, morning, PHRASE);
     expect(r.done?.whileAway).toBe(true);
     expect(r.done?.full).toBe(true);
+    expect(r.done?.minutes).toBe(BALANCE.timer.maxMinutes);
     expect(r.state.timer).toBeNull();
     expect(r.state.player.streak.lastActiveDay).toBe(dayOf(evening));
   });
