@@ -1,5 +1,6 @@
 // Долина крупно (#/valley): во весь экран, листается во все стороны, увеличивается щипком двумя пальцами
-// или кнопками «+» и «−». Открывается с левого края, с лагерем. Здесь же можно посадить семена из запаса:
+// или кнопками «+» и «−». Открывается с левого края, с лагерем. Подпись, «Посадить» и «Пересадить» — за кнопкой
+// с карандашом в шапке, по умолчанию спрятаны. Здесь же можно посадить семена из запаса:
 // экран сам подъезжает к новому растению, и оно растёт крупно. Если картина ниже окна, она стоит внизу,
 // а сверху — то же небо.
 //
@@ -94,6 +95,8 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
   );
   // Пересадка: null — нет; id null — выбирают, что пересадить; id — выбирают, куда.
   const [moving, setMoving] = useState<{ id: string | null } | null>(null);
+  // Подпись, «Посадить» и «Пересадить» спрятаны за кнопкой с карандашом: по умолчанию долина на всю высоту.
+  const [editing, setEditing] = useState(false);
   const turned = useTurned();
   const turnedRef = useRef(turned);
   turnedRef.current = turned;
@@ -287,6 +290,21 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     </>
   );
 
+  const editButton = (
+    <button
+      type="button"
+      class="icon-button"
+      aria-label="Посадить и пересадить"
+      aria-pressed={editing}
+      onClick={() => setEditing(!editing)}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 19l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L9 17.5z" />
+        <path d="M13.5 7l3 3" />
+      </svg>
+    </button>
+  );
+
   const scene = useMemo(() => sceneOf(valley), [valley]);
   const n = scene.plants.length;
   const grown = `${n} ${plural(n, ['растение', 'растения', 'растений'])}`;
@@ -334,65 +352,70 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
 
   return (
     <main class={turned ? 'screen valley-screen valley-screen--turn' : 'screen valley-screen'}>
-      <BackBar title="Долина">{zoom}</BackBar>
-      <div class="valley-screen__bar">
-        {choosingNow ? (
-          <div class="choose-bar">
-            {choosingPlant && seeds.length > 1 && (
-              <div class="choose-bar__seeds" role="group" aria-label="Что посадить">
-                {seeds.map(([kind, count]) => (
-                  <button
-                    type="button"
-                    key={kind}
-                    class={kind === choosingNow ? 'choice choice--on' : 'choice'}
-                    aria-pressed={kind === choosingNow}
-                    onClick={() => setItem(kind)}
-                  >
-                    {plantName({ kind: kind as PlantKind, size: 'medium' })}
-                    {count > 1 && <span class="muted"> ×{count}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-            <p class="small valley-screen__note">
-              {choosingPlant ? `Куда посадить: ${plantName({ kind: choosingNow as PlantKind, size: 'medium' })}?` : 'Куда выпустить светлячков?'}{' '}
-              Нажми на светлый кружок.
-            </p>
-            <button type="button" class="link-button" onClick={() => setItem(null)}>
-              Отмена
-            </button>
-          </div>
-        ) : movingNow ? (
-          <div class="choose-bar">
-            <p class="small valley-screen__note">
-              {target
-                ? `Куда ${target.type === 'plant' ? 'пересадить' : 'перенести'}: ${targetName}? Нажми на светлый кружок.`
-                : 'Что пересадить? Нажми на золотой кружок у растения, редкости или сооружения.'}
-            </p>
-            {target && (
-              <button type="button" class="link-button" onClick={() => setMoving({ id: null })}>
-                Другое
+      <BackBar title="Долина">
+        {editButton}
+        {zoom}
+      </BackBar>
+      {(choosingNow || movingNow || editing) && (
+        <div class="valley-screen__bar">
+          {choosingNow ? (
+            <div class="choose-bar">
+              {choosingPlant && seeds.length > 1 && (
+                <div class="choose-bar__seeds" role="group" aria-label="Что посадить">
+                  {seeds.map(([kind, count]) => (
+                    <button
+                      type="button"
+                      key={kind}
+                      class={kind === choosingNow ? 'choice choice--on' : 'choice'}
+                      aria-pressed={kind === choosingNow}
+                      onClick={() => setItem(kind)}
+                    >
+                      {plantName({ kind: kind as PlantKind, size: 'medium' })}
+                      {count > 1 && <span class="muted"> ×{count}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p class="small valley-screen__note">
+                {choosingPlant ? `Куда посадить: ${plantName({ kind: choosingNow as PlantKind, size: 'medium' })}?` : 'Куда выпустить светлячков?'}{' '}
+                Нажми на светлый кружок.
+              </p>
+              <button type="button" class="link-button" onClick={() => setItem(null)}>
+                Отмена
               </button>
-            )}
-            <button type="button" class="link-button" onClick={() => setMoving(null)}>
-              Отмена
-            </button>
-          </div>
-        ) : (
-          <>
-            <p class="muted small valley-screen__note">
-              {scene.open ? `Выросло ${grown}. Тумана больше нет.` : `Выросло ${grown} из ${districtCapacity(valley)}.`} Размер — двумя
-              пальцами или кнопками.
-            </p>
-            <PlantRow valley={valley} inventory={inventory} onPlant={onPlant} onChoose={setItem} />
-            {canMove.length > 0 && (
-              <button type="button" class="link-button" onClick={() => setMoving({ id: null })}>
-                Пересадить
+            </div>
+          ) : movingNow ? (
+            <div class="choose-bar">
+              <p class="small valley-screen__note">
+                {target
+                  ? `Куда ${target.type === 'plant' ? 'пересадить' : 'перенести'}: ${targetName}? Нажми на светлый кружок.`
+                  : 'Что пересадить? Нажми на золотой кружок у растения, редкости или сооружения.'}
+              </p>
+              {target && (
+                <button type="button" class="link-button" onClick={() => setMoving({ id: null })}>
+                  Другое
+                </button>
+              )}
+              <button type="button" class="link-button" onClick={() => setMoving(null)}>
+                Отмена
               </button>
-            )}
-          </>
-        )}
-      </div>
+            </div>
+          ) : (
+            <>
+              <p class="muted small valley-screen__note">
+                {scene.open ? `Выросло ${grown}. Тумана больше нет.` : `Выросло ${grown} из ${districtCapacity(valley)}.`} Размер — двумя
+                пальцами или кнопками.
+              </p>
+              <PlantRow valley={valley} inventory={inventory} onPlant={onPlant} onChoose={setItem} />
+              {canMove.length > 0 && (
+                <button type="button" class="link-button" onClick={() => setMoving({ id: null })}>
+                  Пересадить
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
       <div class="valley-big" ref={boxRef}>
         {scale !== null && (
           <ValleyScene

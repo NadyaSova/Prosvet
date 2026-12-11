@@ -712,21 +712,19 @@ h2 {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
+/* Шапка — во всю ширину долины: «Назад» и заголовок у левого края, кнопки у правого. */
 .valley-screen .backbar {
   width: 100%;
-  max-width: 448px;
-  margin: 0 auto;
 }
 
-/* Подпись и строка «Посадить» — рядом, если хватает ширины, иначе одна под другой. */
+/* Подпись и строка «Посадить» — рядом, если хватает ширины, иначе одна под другой. От левого края, как шапка. */
 .valley-screen__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
   width: 100%;
-  max-width: 448px;
-  margin: -8px auto 0;
+  margin: -8px 0 0;
 }
 
 .valley-screen__note {
@@ -779,11 +777,6 @@ h2 {
     padding: var(--space-3) max(16px, env(safe-area-inset-bottom)) var(--space-3) max(16px, env(safe-area-inset-top));
     transform-origin: top left;
     transform: rotate(90deg);
-  }
-
-  .valley-screen--turn .backbar,
-  .valley-screen--turn .valley-screen__bar {
-    max-width: none;
   }
 
   .valley-screen--turn .valley-screen__bar {
@@ -2891,6 +2884,12 @@ textarea:focus {
 .backbar__end .icon-button {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-knob-ink) 55%, transparent);
   color: var(--color-knob-ink);
+}
+
+/* Нажатая кнопка-переключатель в шапке (карандаш на экране долины) — залита, как открытая «i». */
+.backbar__end .icon-button[aria-pressed='true'] {
+  background: var(--color-knob-ink);
+  color: var(--color-paper);
 }
 
 .stepper .icon-button {
