@@ -19,7 +19,7 @@ export const CAMP = { wandererX: 58, fireX: 96, y: 226 } as const;
 
 /** Места вещей лагеря из лавки: палатка позади странницы, фонарь справа от костра, котелок над огнём. */
 export const CAMP_SPOTS = {
-  tent: { x: 22, y: 216 },
+  tent: { x: 28, y: 216 },
   lantern: { x: 126, y: 228 },
   kettle: { x: CAMP.fireX, y: CAMP.y },
 } as const;
@@ -67,12 +67,16 @@ export function depthScale(y: number): number {
   return 0.5 + (Math.min(Math.max(y, 112), 232) - 112) * (0.5 / 120);
 }
 
-/** Растения крупнее остальной долины во столько раз (11.12.2026). Размах в стороны (PLANT_REACH) — тоже. */
-export const PLANT_SCALE = 1.3;
+/**
+ * Всё, что стоит в долине, крупнее холмов во столько раз (11.12.2026): растения (и их размах в стороны, PLANT_REACH),
+ * сооружения боссов (LANDMARK_SIZE), олень, светлячки, лагерь. Места бесконечных боссов (GARDEN_SIZE) — пока нет:
+ * при ×1,3 соседние места налезают друг на друга, свободных остаётся около половины.
+ */
+export const OBJECT_SCALE = 1.3;
 
 /** Масштаб растения на глубине y. */
 export function plantScale(y: number): number {
-  return depthScale(y) * PLANT_SCALE;
+  return depthScale(y) * OBJECT_SCALE;
 }
 
 export interface Slot {
@@ -135,9 +139,10 @@ export const PLANT_REACH: Record<PlantKind, Record<PlantSize, number>> = {
 
 /**
  * Сооружения конечных боссов (docs/phase2-plan.md §5.2): высота рамки рисунка у самого переднего края;
- * дальше — меньше, по depthScale. Рамка — 120 × 100, так что ширина — 1,2 высоты.
+ * дальше — меньше, по depthScale. Рамка — 120 × 100, так что ширина — 1,2 высоты. Было 64, с 11.12.2026 — ×OBJECT_SCALE:
+ * соседние сооружения (через одно — на среднем и ближнем холме) чуть заходят друг за друга, ближнее — впереди.
  */
-export const LANDMARK_SIZE = 64;
+export const LANDMARK_SIZE = 64 * OBJECT_SCALE;
 
 export interface LandmarkSite {
   x: number;

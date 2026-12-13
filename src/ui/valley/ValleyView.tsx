@@ -25,6 +25,7 @@ import {
   DECOR_ANCHORS,
   depthScale,
   hillTop,
+  OBJECT_SCALE,
   RIVER,
   riverWidth,
   riverX,
@@ -78,6 +79,11 @@ function riverPath(): string {
     right.unshift(`${(x + half).toFixed(1)} ${y.toFixed(1)}`);
   }
   return `M${riverX(start).toFixed(1)} ${(start - 1).toFixed(1)} L${left.join(' L')} L${right.join(' L')} Z`;
+}
+
+/** Лагерь крупнее холмов, как всё в долине (OBJECT_SCALE): растёт от точки на земле (x, y). */
+function grown(x: number, y: number): string {
+  return `translate(${x} ${y}) scale(${OBJECT_SCALE}) translate(${-x} ${-y})`;
 }
 
 /** Засохшие деревья в тумане — постоянные места по всей панораме. */
@@ -322,12 +328,20 @@ export function ValleyScene({
       ))}
 
       {scene.camp.filter((c) => c.kind === 'tent').map((c) => (
-        <CampArt key={c.kind} item={c} />
+        <g key={c.kind} transform={grown(c.x, c.y)}>
+          <CampArt item={c} />
+        </g>
       ))}
-      <WandererArt feathers={feathers} stage={cloakStage} x={CAMP.wandererX} y={CAMP.y} />
-      <CampfireArt level={fire} x={CAMP.fireX} y={CAMP.y} />
+      <g transform={grown(CAMP.wandererX, CAMP.y)}>
+        <WandererArt feathers={feathers} stage={cloakStage} x={CAMP.wandererX} y={CAMP.y} />
+      </g>
+      <g transform={grown(CAMP.fireX, CAMP.y)}>
+        <CampfireArt level={fire} x={CAMP.fireX} y={CAMP.y} />
+      </g>
       {scene.camp.filter((c) => c.kind !== 'tent').map((c) => (
-        <CampArt key={c.kind} item={c} />
+        <g key={c.kind} transform={grown(c.x, c.y)}>
+          <CampArt item={c} />
+        </g>
       ))}
 
       {scene.decor.filter((d) => d.kind === 'fireflies').map((d) => (

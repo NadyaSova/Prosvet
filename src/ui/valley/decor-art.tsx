@@ -2,7 +2,7 @@
 
 import { createRng } from '../../logic/rng';
 import type { SceneDecor } from '../../logic/valley';
-import { depthScale, riverX } from '../../logic/valley-district';
+import { depthScale, OBJECT_SCALE, riverX } from '../../logic/valley-district';
 import { PALETTE } from '../palette';
 
 /** Рисунок оленя: копыта в (0, 0), смотрит вправо. Благородный олень с ветвистыми рогами, голова поднята. */
@@ -62,7 +62,7 @@ function Deer({ d }: { d: SceneDecor }) {
   const y = d.y + d.layer * 2;
   // Стоит у воды и смотрит в сторону реки.
   const face = riverX(y) < x ? -1 : 1;
-  const k = depthScale(y) * DEER_SCALE;
+  const k = depthScale(y) * DEER_SCALE * OBJECT_SCALE;
   return (
     <g transform={`translate(${x} ${y}) scale(${face * k} ${k})`}>
       <DeerArt />
@@ -152,7 +152,7 @@ export function FirefliesArt({ seed, layer = 0 }: { seed: number; layer?: number
 }
 
 function Fireflies({ d }: { d: SceneDecor }) {
-  const k = depthScale(d.y);
+  const k = depthScale(d.y) * OBJECT_SCALE;
   return (
     <g transform={`translate(${d.x} ${d.y}) scale(${k.toFixed(3)})`}>
       <FirefliesArt seed={d.seed} layer={d.layer} />

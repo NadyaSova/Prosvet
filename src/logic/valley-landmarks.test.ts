@@ -46,7 +46,9 @@ function grow(v: ValleyState, n: number): ValleyState {
 }
 
 describe('места сооружений', () => {
-  it('внутри панорамы, в стороне от реки, соседние не перекрываются', () => {
+  // С 11.12.2026 сооружения крупнее (OBJECT_SCALE): соседние — одно на среднем холме, другое на ближнем —
+  // чуть заходят друг за друга, ближнее впереди. Через одно, на том же холме, — не перекрываются.
+  it('внутри панорамы, в стороне от реки; на одном холме не перекрываются, соседние заходят друг за друга чуть-чуть', () => {
     expect(LANDMARK_SITES.length).toBeGreaterThanOrEqual(11);
     for (const s of LANDMARK_SITES) {
       const half = s.size * 0.6;
@@ -54,10 +56,17 @@ describe('места сооружений', () => {
       expect(s.x + half).toBeLessThan(WORLD.width);
       expect(Math.abs(s.x - riverX(s.y))).toBeGreaterThan(half + riverWidth(s.y) / 2);
     }
+    const width = (s: { size: number }) => s.size * 1.2;
     for (let i = 1; i < LANDMARK_SITES.length; i++) {
       const a = LANDMARK_SITES[i - 1]!;
       const b = LANDMARK_SITES[i]!;
-      expect(b.x - a.x).toBeGreaterThan(a.size * 0.6 + b.size * 0.6);
+      const overlap = (width(a) + width(b)) / 2 - (b.x - a.x);
+      expect(overlap).toBeLessThan(Math.min(width(a), width(b)) * 0.2);
+    }
+    for (let i = 2; i < LANDMARK_SITES.length; i++) {
+      const a = LANDMARK_SITES[i - 2]!;
+      const b = LANDMARK_SITES[i]!;
+      expect(b.x - a.x).toBeGreaterThan((width(a) + width(b)) / 2);
     }
   });
 
