@@ -325,8 +325,11 @@ export interface Boss {
   place: { landmark?: LandmarkKind; garden?: GardenKind; seed: number };
   /** Подходы по порядку. */
   sessions: BossSession[];
-  /** Идущий секундомер. */
-  stopwatch?: { startedAt: number };
+  /**
+   * Идущий секундомер. pausedAt — начало текущей паузы (нет — идёт); pausedMs — сколько длились
+   * завершённые паузы. Пауз сколько угодно (решение пользователя 13.12.2026).
+   */
+  stopwatch?: { startedAt: number; pausedAt?: number; pausedMs?: number };
   createdAt: number;
   /** Когда победа, отпущен или убран в архив. */
   endedAt?: number;

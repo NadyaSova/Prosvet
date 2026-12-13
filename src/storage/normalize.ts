@@ -389,6 +389,8 @@ export function normalizeBoss(raw: unknown): Boss | null {
   // Секундомер идёт только у босса в работе.
   if (status === 'active' && isObject(raw.stopwatch) && typeof raw.stopwatch.startedAt === 'number') {
     b.stopwatch = { startedAt: raw.stopwatch.startedAt };
+    if (typeof raw.stopwatch.pausedAt === 'number') b.stopwatch.pausedAt = raw.stopwatch.pausedAt;
+    if (typeof raw.stopwatch.pausedMs === 'number' && raw.stopwatch.pausedMs > 0) b.stopwatch.pausedMs = raw.stopwatch.pausedMs;
   }
   if (status !== 'active') b.endedAt = typeof raw.endedAt === 'number' ? raw.endedAt : b.createdAt;
   const victoryNote = optionalText(raw.victoryNote);

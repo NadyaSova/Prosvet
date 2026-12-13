@@ -1,7 +1,7 @@
 // Раздел «Боссы» (docs/phase2-plan.md §5): большие задачи вне доски. Конечные — сооружения под туманом,
 // бесконечные — места, которые наполняются. Внизу — архив: победы, отпущенные и свёрнутые.
 
-import { daysSinceLast, stopwatchMs } from '../logic/bosses';
+import { daysSinceLast, isStopwatchPaused, stopwatchMs } from '../logic/bosses';
 import type { Boss } from '../model/types';
 import { BossArt } from './boss-art';
 import { BackBar } from './common';
@@ -11,7 +11,9 @@ import { go } from './router';
 
 /** Строка под названием: идёт подход, сколько подходов и когда последний. */
 function statusText(boss: Boss, now: number): string {
-  if (boss.stopwatch) return `идёт подход · ${stopwatchText(stopwatchMs(boss, now))}`;
+  if (boss.stopwatch) {
+    return `${isStopwatchPaused(boss) ? 'подход на паузе' : 'идёт подход'} · ${stopwatchText(stopwatchMs(boss, now))}`;
+  }
   const n = boss.sessions.length;
   if (n === 0) return 'ещё не начинала';
   return `${n} ${plural(n, ['подход', 'подхода', 'подходов'])} · последний ${agoText(daysSinceLast(boss, now)!)}`;

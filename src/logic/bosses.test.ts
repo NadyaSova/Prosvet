@@ -16,12 +16,16 @@ import {
   daysSinceLast,
   fogDensity,
   gardenView,
+  isStopwatchPaused,
   lastGrowth,
   measuredMinutes,
+  pauseStopwatch,
   releaseBoss,
+  resumeStopwatch,
   runningBoss,
   sessionStars,
   startStopwatch,
+  stopwatchMs,
   totalMinutes,
   winBoss,
 } from './bosses';
@@ -176,6 +180,29 @@ describe('секундомер', () => {
     expect(clampSessionMinutes(0)).toBe(1);
     expect(clampSessionMinutes(44.6)).toBe(45);
     expect(clampSessionMinutes(999)).toBe(BALANCE.bosses.maxSessionMinutes);
+  });
+
+  it('паузы не считаются, их сколько угодно', () => {
+    let b = startStopwatch(finite(), NOW);
+    b = pauseStopwatch(b, NOW + 10 * MIN);
+    expect(isStopwatchPaused(b)).toBe(true);
+    expect(stopwatchMs(b, NOW + 60 * MIN)).toBe(10 * MIN);
+    expect(pauseStopwatch(b, NOW + 61 * MIN)).toBe(b);
+    b = resumeStopwatch(b, NOW + 30 * MIN);
+    expect(isStopwatchPaused(b)).toBe(false);
+    expect(stopwatchMs(b, NOW + 35 * MIN)).toBe(15 * MIN);
+    for (let i = 0; i < 5; i++) {
+      b = resumeStopwatch(pauseStopwatch(b, NOW + (40 + 10 * i) * MIN), NOW + (45 + 10 * i) * MIN);
+    }
+    // 90 минут с начала, пауз 20 + 5 × 5 = 45 минут.
+    expect(measuredMinutes(b, NOW + 90 * MIN)).toBe(45);
+    expect(resumeStopwatch(b, NOW + 91 * MIN)).toBe(b);
+  });
+
+  it('остановка на паузе засчитывает время до паузы', () => {
+    const b = pauseStopwatch(startStopwatch(finite(), NOW), NOW + 25 * MIN);
+    expect(measuredMinutes(b, NOW + 5 * 60 * MIN)).toBe(25);
+    expect(addSession(b, 25).stopwatch).toBeUndefined();
   });
 
   it('второй раз не запускается; отмена — без подхода', () => {

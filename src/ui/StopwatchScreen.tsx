@@ -1,8 +1,9 @@
-// Подход к боссу — секундомер (docs/phase2-plan.md §5.1): длительность заранее не задаётся, паузы нет,
-// время считается по метке старта и переживает закрытие приложения. Виден прошлый подход и его заметка (§5.3).
+// Подход к боссу — секундомер (docs/phase2-plan.md §5.1): длительность заранее не задаётся, пауз сколько угодно
+// (решение пользователя 13.12.2026), время считается по меткам и переживает закрытие приложения.
+// Виден прошлый подход и его заметка (§5.3).
 // «Закончить подход» — экран награды, там можно поправить время и записать заметку.
 
-import { daysSinceLast, lastSession, stopwatchMs } from '../logic/bosses';
+import { daysSinceLast, isStopwatchPaused, lastSession, stopwatchMs } from '../logic/bosses';
 import type { Boss } from '../model/types';
 import { BossArt } from './boss-art';
 import { BranchChip } from './common';
@@ -13,6 +14,8 @@ interface Props {
   boss: Boss;
   now: number;
   phrase: string;
+  onPause: () => void;
+  onResume: () => void;
   onFinish: () => void;
   onCancel: () => void;
   /** Босс Летописи: открыть Летопись, не останавливая секундомер. */
@@ -21,8 +24,9 @@ interface Props {
   back?: boolean;
 }
 
-export function StopwatchScreen({ boss, now, phrase, onFinish, onCancel, onJournal, back = false }: Props) {
+export function StopwatchScreen({ boss, now, phrase, onPause, onResume, onFinish, onCancel, onJournal, back = false }: Props) {
   const last = lastSession(boss);
+  const paused = isStopwatchPaused(boss);
   return (
     <main class={`screen timer stopwatch task--${boss.branch}`}>
       {back && (
@@ -41,6 +45,7 @@ export function StopwatchScreen({ boss, now, phrase, onFinish, onCancel, onJourn
       <div class="timer__clock stopwatch__clock" role="timer">
         {stopwatchText(stopwatchMs(boss, now))}
       </div>
+      {paused && <p class="muted small stopwatch__paused">на паузе</p>}
 
       {last && (
         <p class="small stopwatch__last">
@@ -57,6 +62,9 @@ export function StopwatchScreen({ boss, now, phrase, onFinish, onCancel, onJourn
             Открыть Летопись
           </button>
         )}
+        <button type="button" class="button button--secondary" onClick={paused ? onResume : onPause}>
+          {paused ? 'Продолжить' : 'Пауза'}
+        </button>
         <button type="button" class="button" onClick={onFinish}>
           Закончить подход
         </button>
@@ -66,7 +74,7 @@ export function StopwatchScreen({ boss, now, phrase, onFinish, onCancel, onJourn
       </div>
 
       <p class="muted small timer__hint">
-        Можно свернуть приложение или выключить экран — время считается. Паузы нет: в конце время можно поправить.
+        Можно свернуть приложение или выключить экран — время считается. Пауз сколько угодно, а в конце время можно поправить.
       </p>
     </main>
   );

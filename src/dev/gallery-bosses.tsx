@@ -3,7 +3,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { addSession, createBoss, startStopwatch } from '../logic/bosses';
+import { addSession, createBoss, pauseStopwatch, startStopwatch } from '../logic/bosses';
 import { finishBossSession, winBossAction, type GameState } from '../logic/game';
 import { createRng, pickFrom } from '../logic/rng';
 import { emptyValley } from '../logic/valley';
@@ -280,10 +280,13 @@ export function BossesSection() {
       <h3 class="gallery__row-title">Подход: секундомер и награда</h3>
       <div class="gallery__phones">
         <Phone caption="Секундомер: прошлый подход и его заметка">
-          <StopwatchScreen boss={RUNNING} now={NOW} phrase="Начнём с малого. Туман тоже не сразу густел." onFinish={noop} onCancel={noop} back />
+          <StopwatchScreen boss={RUNNING} now={NOW} phrase="Начнём с малого. Туман тоже не сразу густел." onPause={noop} onResume={noop} onFinish={noop} onCancel={noop} back />
+        </Phone>
+        <Phone caption="Подход на паузе">
+          <StopwatchScreen boss={pauseStopwatch(RUNNING, NOW - 3 * MIN)} now={NOW} phrase="Передышка — тоже часть дела." onPause={noop} onResume={noop} onFinish={noop} onCancel={noop} back />
         </Phone>
         <Phone caption="Секундомер босса Летописи: можно открыть Летопись">
-          <StopwatchScreen boss={startStopwatch(RECORD, NOW - 5 * MIN)} now={NOW} phrase="Шаг сделан." onFinish={noop} onCancel={noop} onJournal={noop} />
+          <StopwatchScreen boss={startStopwatch(RECORD, NOW - 5 * MIN)} now={NOW} phrase="Шаг сделан." onPause={noop} onResume={noop} onFinish={noop} onCancel={noop} onJournal={noop} />
         </Phone>
         <SessionReward boss={INTERVIEW} after={40} caption="Подход к конечному, 40 минут: туман тоньше, записка для заметки" />
         <SessionReward boss={makeBoss({ id: 'r4', title: 'Соседние роли', kind: 'endless', branch: 'scouting', garden: 'meadow', sessions: many(4) })} after={25} caption="5-й подход к бесконечному: особый элемент и звезда" />

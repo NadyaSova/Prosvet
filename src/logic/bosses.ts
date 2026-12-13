@@ -2,7 +2,7 @@
 // Чистые функции: время и генератор случайных чисел — в параметрах.
 //
 // Работа над боссом — подходы с секундомером: длительность заранее не задаётся, секундомер считает по метке
-// времени старта и переживает закрытие приложения. При остановке время можно поправить.
+// времени старта и переживает закрытие приложения. Пауз сколько угодно. При остановке время можно поправить.
 // Конечный босс — сооружение под туманом: каждый подход делает туман тоньше, победу объявляет пользователь.
 // Бесконечный — место в долине, которое наполняется: каждый подход добавляет элемент, каждые 5 — особый и звезду.
 
@@ -106,9 +106,30 @@ export function startStopwatch(boss: Boss, now: number): Boss {
   return { ...boss, stopwatch: { startedAt: now } };
 }
 
-/** Сколько идёт секундомер. 0 — не идёт. */
+/** Сколько идёт секундомер, без пауз. 0 — не идёт. */
 export function stopwatchMs(boss: Boss, now: number): number {
-  return boss.stopwatch ? Math.max(0, now - boss.stopwatch.startedAt) : 0;
+  const s = boss.stopwatch;
+  if (!s) return 0;
+  return Math.max(0, (s.pausedAt ?? now) - s.startedAt - (s.pausedMs ?? 0));
+}
+
+/** Секундомер стоит на паузе. */
+export function isStopwatchPaused(boss: Boss): boolean {
+  return boss.stopwatch?.pausedAt !== undefined;
+}
+
+/** Пауза: пауз сколько угодно (решение пользователя 13.12.2026). */
+export function pauseStopwatch(boss: Boss, now: number): Boss {
+  if (!boss.stopwatch) throw new Error('Секундомер не идёт');
+  if (boss.stopwatch.pausedAt !== undefined) return boss;
+  return { ...boss, stopwatch: { ...boss.stopwatch, pausedAt: now } };
+}
+
+export function resumeStopwatch(boss: Boss, now: number): Boss {
+  const s = boss.stopwatch;
+  if (!s || s.pausedAt === undefined) return boss;
+  const { pausedAt, ...rest } = s;
+  return { ...boss, stopwatch: { ...rest, pausedMs: (s.pausedMs ?? 0) + Math.max(0, now - pausedAt) } };
 }
 
 /** Отмена подхода: без награды и без штрафа. */

@@ -2,7 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { findBossTemplate } from './data/boss-templates';
 import { DEFAULT_TASKS } from './data/default-tasks';
 import { PHRASES, type PhraseContext } from './data/phrases';
-import { archiveBoss, cancelStopwatch, createBoss, measuredMinutes, releaseBoss, runningBoss, type NewBoss } from './logic/bosses';
+import {
+  archiveBoss,
+  cancelStopwatch,
+  createBoss,
+  measuredMinutes,
+  pauseStopwatch,
+  releaseBoss,
+  resumeStopwatch,
+  runningBoss,
+  type NewBoss,
+} from './logic/bosses';
 import { moveObject, syncBossPlaces } from './logic/valley';
 import {
   answerPigeonAction,
@@ -579,6 +589,14 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     setStartPhrase(takePhrase('start'));
   }
 
+  /** Пауза подхода и продолжение; пауз сколько угодно. */
+  function toggleSessionPause(id: string, pause: boolean) {
+    const boss = findBoss(id);
+    if (!boss?.stopwatch) return;
+    const at = Date.now();
+    commit(gameRef.current, { bosses: [pause ? pauseStopwatch(boss, at) : resumeStopwatch(boss, at)] });
+  }
+
   async function cancelSession(id: string) {
     const yes = await ask('Отменить подход? Награды не будет, но и ничего не потеряешь.', { ok: 'Отменить', cancel: 'Продолжить' });
     const boss = findBoss(id);
@@ -797,6 +815,8 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
       now={now}
       phrase={startPhrase}
       back={back}
+      onPause={() => toggleSessionPause(boss.id, true)}
+      onResume={() => toggleSessionPause(boss.id, false)}
       onFinish={() => void stopSession(boss.id)}
       onCancel={() => void cancelSession(boss.id)}
       onJournal={bossOpensJournal(boss) ? () => go('journal') : undefined}

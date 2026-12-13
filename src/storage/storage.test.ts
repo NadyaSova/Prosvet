@@ -537,6 +537,12 @@ describe('боссы', () => {
     const list = normalizeBosses([boss, { ...boss, id: 'b2', stopwatch: { startedAt: NOW + 2 * DAY_MS } }]);
     expect(list.filter((b) => b.stopwatch).map((b) => b.id)).toEqual(['b2']);
   });
+
+  it('пауза секундомера сохраняется', () => {
+    const paused = { ...boss, stopwatch: { startedAt: NOW, pausedAt: NOW + 600_000, pausedMs: 120_000 } };
+    expect(normalizeBoss(paused)!.stopwatch).toEqual(paused.stopwatch);
+    expect(normalizeBoss({ ...boss, stopwatch: { startedAt: NOW, pausedAt: 'вчера', pausedMs: -5 } })!.stopwatch).toEqual({ startedAt: NOW });
+  });
 });
 
 describe('находки', () => {
