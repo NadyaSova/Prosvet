@@ -1,4 +1,5 @@
-// Галерея: долина крупнее (растения ×1,3, небо обрезано сверху) и рассвет — солнце полукругом слева на горизонте.
+// Галерея: долина крупнее (всё, что стоит в долине, ×1,3, кроме странницы, костра и котелка; небо обрезано сверху)
+// и рассвет — солнце полукругом слева на горизонте.
 
 import type { Completion } from '../logic/rewards';
 import { createRng } from '../logic/rng';
@@ -20,9 +21,13 @@ function grownValley(n: number): ValleyState {
   return v;
 }
 
+/** С вещами лагеря из лавки: палатка и фонарь — ×1,3, странница, костёр и котелок — прежнего размера. */
+const withCamp = (v: ValleyState): ValleyState => ({ ...v, camp: ['tent', 'lantern', 'kettle'] });
+
 const VALLEYS = [
-  { valley: grownValley(6), title: 'Начало: шесть растений' },
-  { valley: grownValley(30), title: 'Тридцать растений' },
+  { valley: withCamp(grownValley(6)), title: 'Начало: шесть растений, лагерь со всеми вещами' },
+  { valley: grownValley(6), title: 'Начало: лагерь без вещей' },
+  { valley: withCamp(grownValley(30)), title: 'Тридцать растений' },
 ];
 
 export function ValleySizeSection() {

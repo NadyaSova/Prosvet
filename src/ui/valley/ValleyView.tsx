@@ -81,7 +81,7 @@ function riverPath(): string {
   return `M${riverX(start).toFixed(1)} ${(start - 1).toFixed(1)} L${left.join(' L')} L${right.join(' L')} Z`;
 }
 
-/** Лагерь крупнее холмов, как всё в долине (OBJECT_SCALE): растёт от точки на земле (x, y). */
+/** Палатка и фонарь крупнее холмов, как всё в долине (OBJECT_SCALE): растут от точки на земле (x, y). */
 function grown(x: number, y: number): string {
   return `translate(${x} ${y}) scale(${OBJECT_SCALE}) translate(${-x} ${-y})`;
 }
@@ -332,14 +332,11 @@ export function ValleyScene({
           <CampArt item={c} />
         </g>
       ))}
-      <g transform={grown(CAMP.wandererX, CAMP.y)}>
-        <WandererArt feathers={feathers} stage={cloakStage} x={CAMP.wandererX} y={CAMP.y} />
-      </g>
-      <g transform={grown(CAMP.fireX, CAMP.y)}>
-        <CampfireArt level={fire} x={CAMP.fireX} y={CAMP.y} />
-      </g>
+      {/* Странница, костёр и котелок над ним — в прежнем размере (решение пользователя, 13.12.2026). */}
+      <WandererArt feathers={feathers} stage={cloakStage} x={CAMP.wandererX} y={CAMP.y} />
+      <CampfireArt level={fire} x={CAMP.fireX} y={CAMP.y} />
       {scene.camp.filter((c) => c.kind !== 'tent').map((c) => (
-        <g key={c.kind} transform={grown(c.x, c.y)}>
+        <g key={c.kind} transform={c.kind === 'kettle' ? undefined : grown(c.x, c.y)}>
           <CampArt item={c} />
         </g>
       ))}
