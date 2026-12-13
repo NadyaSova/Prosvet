@@ -78,8 +78,8 @@ describe('места в долине', () => {
     }
   });
 
-  it('у переднего края размер 80, на холмах меньше; пятно на холме не вылезает за его гребень', () => {
-    for (const i of front) expect(GARDEN_SITES[i]!.size).toBe(80);
+  it('у переднего края размер 92 (80 × 1,15), на холмах меньше; пятно на холме не вылезает за его гребень', () => {
+    for (const i of front) expect(GARDEN_SITES[i]!.size).toBe(92);
     for (const i of hills) {
       const s = GARDEN_SITES[i]!;
       const p = gardenPatch(s);

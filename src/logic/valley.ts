@@ -394,7 +394,8 @@ function chooseGardenSite(v: ValleyState): number | null {
     for (let i = from; i < to; i++) {
       if (!free(i)) continue;
       const under = plantsOn(v, slotsUnderGarden(GARDEN_SITES[i]!));
-      if (under < bestUnder) [best, bestUnder] = [i, under];
+      // Ближе к лагерю — по x: номера мест идут не слева направо (GARDEN_SITES).
+      if (under < bestUnder || (under === bestUnder && GARDEN_SITES[i]!.x < GARDEN_SITES[best!]!.x)) [best, bestUnder] = [i, under];
     }
     return best;
   };
