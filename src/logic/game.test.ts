@@ -332,7 +332,7 @@ describe('вопросы при остановке', () => {
     expect(sent.done.report.bonus).toEqual(bonus);
     expect(sent.done.report.xp).toBe(plain.done.report.xp + bonus.xp);
     expect(sent.state.player.gold).toBe(plain.state.player.gold + bonus.gold);
-    expect(sent.state.player.xp.threads).toBe(30 + bonus.xp);
+    expect(sent.state.player.xp.threads).toBe(15 + bonus.xp); // 10 минут × 1,5
     expect(sent.done.answer).toEqual({ ask: 'sent', yes: true });
     expect(notSent.done.report.bonus).toBeNull();
     expect(notSent.state.player).toEqual(plain.state.player);

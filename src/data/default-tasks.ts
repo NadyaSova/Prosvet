@@ -33,7 +33,7 @@ export const DEFAULT_TASKS: TaskTemplate[] = [
     title: 'Отклик: резюме под вакансию через Claude, сопроводительное письмо, отправить' },
 
   // Нити — §4.5. Награда «Написать» — ×1,5 (BALANCE.tasks.rewardFactor).
-  { id: 'threads-write', branch: 'threads', kind: 'timed', minutes: 20, onBoard: true, ask: 'sent',
+  { id: 'threads-write', branch: 'threads', kind: 'timed', minutes: 10, onBoard: true, ask: 'sent',
     title: 'Написать: знакомому, в сообщество или комментарий под постом' },
   // Мероприятие на доску не попадает: отмечается в любой день на экране «Своё задание», «Уже сделала».
   { id: 'threads-event', branch: 'threads', kind: 'instant', instant: 'event', onBoard: false,
