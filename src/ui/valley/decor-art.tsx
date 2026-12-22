@@ -2,11 +2,14 @@
 
 import { createRng } from '../../logic/rng';
 import type { SceneDecor } from '../../logic/valley';
-import { depthScale, OBJECT_SCALE, riverX } from '../../logic/valley-district';
+import { depthScale, OBJECT_SCALE, riverX, watersideX } from '../../logic/valley-district';
 import { PALETTE } from '../palette';
 
+/** Рога тёмные: светлые терялись на светлых холмах (22.12.2026). Толщина ствола и отростков. */
+export const DEER_ANTLERS = { color: '#5b3b25', beam: 1.15, tine: 0.85 };
+
 /** Рисунок оленя: копыта в (0, 0), смотрит вправо. Благородный олень с ветвистыми рогами, голова поднята. */
-export function DeerArt() {
+export function DeerArt({ antlers = DEER_ANTLERS }: { antlers?: typeof DEER_ANTLERS }) {
   const coat = '#a8693f';
   const light = '#d1a477';
   return (
@@ -34,11 +37,11 @@ export function DeerArt() {
       </g>
       {/* голова с рогами */}
       <g transform="translate(0 -3.4)">
-        <g stroke="#cfae84" stroke-linecap="round" fill="none">
-          <path d="M9.2 -30.2 C7 -33 4.6 -35 3 -41 M10.6 -30.4 C12.2 -33.4 13.6 -36.6 14.4 -41.4" stroke-width="0.9" />
+        <g stroke={antlers.color} stroke-linecap="round" fill="none">
+          <path d="M9.2 -30.2 C7 -33 4.6 -35 3 -41 M10.6 -30.4 C12.2 -33.4 13.6 -36.6 14.4 -41.4" stroke-width={antlers.beam} />
           <path
             d="M8 -31.8 L10 -33.6 M6 -33.9 L3.6 -35.2 M4.4 -36.6 L6.2 -39.4 M3 -41 L1.6 -42.8 M3 -41 L4 -43.4 M12.4 -34.2 L15.2 -35.2 M13.4 -36.6 L11.6 -39 M14 -38.8 L16.2 -40.6 M14.4 -41.4 L13.6 -43.6 M14.4 -41.4 L15.6 -43.2"
-            stroke-width="0.65"
+            stroke-width={antlers.tine}
           />
         </g>
         <path d="M10.6 -29.6 Q12.4 -32.6 13.6 -32.4 Q13 -30.6 11.4 -29 Z" fill="#8f5733" />
@@ -56,12 +59,12 @@ export function DeerArt() {
 export const DEER_SCALE = 0.6;
 
 function Deer({ d }: { d: SceneDecor }) {
-  const rng = createRng(d.seed);
-  // Второй олень на том же месте встаёт рядом.
-  const x = d.x + d.layer * (10 + rng() * 6) * (d.layer % 2 ? 1 : -1);
-  const y = d.y + d.layer * 2;
   // Стоит у воды и смотрит в сторону реки.
-  const face = riverX(y) < x ? -1 : 1;
+  const side = riverX(d.y) < d.x ? 1 : -1;
+  const face = -side;
+  // Второй олень на том же месте встаёт рядом, тоже у кромки: дальше или ближе по берегу.
+  const y = d.y + (d.layer % 2 ? 1 : -1) * Math.ceil(d.layer / 2) * 6;
+  const x = d.layer ? watersideX(y, side) : d.x;
   const k = depthScale(y) * DEER_SCALE * OBJECT_SCALE;
   return (
     <g transform={`translate(${x} ${y}) scale(${face * k} ${k})`}>

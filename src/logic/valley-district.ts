@@ -284,12 +284,20 @@ export function gardensOverlap(a: number, b: number): boolean {
   return a !== b && !!ga && !!gb && overlaps(gardenBox(ga), gardenBox(gb));
 }
 
+/**
+ * Где стоит олень у воды на глубине y: side 1 — справа от реки, −1 — слева. Середина оленя — в 9 единицах
+ * (с поправкой на глубину) от кромки: передние копыта в паре шагов от воды, не вплотную.
+ */
+export function watersideX(y: number, side: 1 | -1): number {
+  return riverX(y) + side * (riverWidth(y) / 2 + 9 * depthScale(y));
+}
+
 /** Места редкостей. Вторая редкость того же вида встаёт на следующее место. */
 export const DECOR_ANCHORS = {
   deer: [
-    { x: 288, y: 214 },
-    { x: 198, y: 172 },
-    { x: 262, y: 152 },
+    { x: watersideX(214, 1), y: 214 },
+    { x: watersideX(172, -1), y: 172 },
+    { x: watersideX(152, 1), y: 152 },
   ],
   // Светлячкам место выбирает пользователь (fireflyChoices). Первые четыре — прежние: на них стоят уже выпущенные.
   // Новые — на ближнем холме, между сооружениями ближнего ряда и ниже мест на холмах.
