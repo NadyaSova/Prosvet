@@ -60,7 +60,8 @@ describe('район', () => {
 
   it('места открываются от лагеря вправо', () => {
     const firstTen = SLOTS.slice(0, 10).map((s) => s.x);
-    const lastTen = SLOTS.slice(-10).map((s) => s.x);
+    // Последние места — добавленные у лагеря (EXTRA_SLOTS в valley-district.ts): они вне порядка открытия.
+    const lastTen = SLOTS.slice(-12, -2).map((s) => s.x);
     expect(Math.max(...firstTen)).toBeLessThan(Math.min(...lastTen));
   });
 });
