@@ -188,8 +188,11 @@ if (typeof document !== 'undefined') {
   });
 }
 
-/** Пауза у лагеря перед стартом и у тумана перед возвратом, время на экран пути, пределы длительности прохода — в миллисекундах. */
-const FLYOVER = { pauseMs: 700, msPerScreen: 900, minMs: 1900, maxMs: 5000 } as const;
+/**
+ * Пауза у лагеря перед стартом и у тумана перед возвратом, время на экран пути — в миллисекундах.
+ * Длительность прохода — по ширине пути, без пределов: скорость одна при любой открытой части (22.12.2026).
+ */
+const FLYOVER = { pauseMs: 700, msPerScreen: 1400 } as const;
 
 /** Сколько приложение должно пробыть в фоне, чтобы при возврате облёт повторился. */
 const FLYOVER_AWAY_MS = 60_000;
@@ -197,8 +200,8 @@ const FLYOVER_AWAY_MS = 60_000;
 /** Какая доля экрана видна правее края тумана в дальней точке облёта. */
 const FLYOVER_MIST_SHARE = 0.25;
 
-/** Плавный разгон и торможение (как easeInOutCubic). */
-const FLYOVER_EASING = 'cubic-bezier(0.65, 0, 0.35, 1)';
+/** Мягкий разгон и торможение (как easeInOutSine): в середине пути скорость в 1,6 раза выше средней. */
+const FLYOVER_EASING = 'cubic-bezier(0.37, 0, 0.63, 1)';
 
 /**
  * Облёт от левого края к краю тумана (mistX — мировая координата) и обратно.
@@ -211,7 +214,7 @@ function flyOver(el: HTMLElement, mistX: number): (() => void) | undefined {
   const view = el.clientWidth;
   const far = Math.min(el.scrollWidth - view, (mistX * view) / VIEW_WIDTH - view * (1 - FLYOVER_MIST_SHARE));
   if (far < view / 2) return; // открыто меньше полутора экранов — облетать нечего
-  const pass = Math.min(FLYOVER.maxMs, Math.max(FLYOVER.minMs, (far / view) * FLYOVER.msPerScreen));
+  const pass = (far / view) * FLYOVER.msPerScreen;
   const total = 2 * pass + FLYOVER.pauseMs;
   el.scrollLeft = 0;
   const at = (x: number) => `translateX(${-x}px)`;
