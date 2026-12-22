@@ -6,12 +6,14 @@ import { useState } from 'preact/hooks';
 import { BALANCE } from '../config/balance';
 import { findBossTemplate } from '../data/boss-templates';
 import { daysSinceLast, fogDensity, gardenView, totalMinutes } from '../logic/bosses';
-import type { Boss } from '../model/types';
+import type { Boss, BossSession } from '../model/types';
 import { BossArt, landmarkVisibility } from './boss-art';
 import { BackBar, BranchChip } from './common';
 import { ask } from './confirm';
 import { agoText, dateText, durationText, plural } from './format';
 import { GARDEN_ELEMENTS } from './labels';
+import { InlineLink } from './RewardScreen';
+import { SessionNoteField } from './SessionNote';
 import { GARDEN_NAMES } from './valley/garden-art';
 import { LANDMARK_NAMES } from './valley/landmark-art';
 
@@ -74,6 +76,42 @@ function VictoryNote({ boss, onWin, onCancel }: { boss: Boss; onWin: (note: stri
   );
 }
 
+/**
+ * Подход в журнале. Заметку можно поправить или добавить и потом, у босса в архиве тоже (решение пользователя 21.12.2026):
+ * ссылка в строке подхода открывает поле на месте заметки. Текст сохраняется сразу, «Готово» только закрывает поле.
+ */
+function SessionRow({ session: s, onNote }: { session: BossSession; onNote: (note: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <li class="boss__session">
+      <span class="small">
+        {dateText(s.startedAt)}{' '}
+        <span class="muted">
+          · {durationText(s.minutes)}
+          {!editing && (
+            <>
+              {' · '}
+              <InlineLink onClick={() => setEditing(true)}>{s.note ? 'поправить' : 'добавить заметку'}</InlineLink>
+            </>
+          )}
+        </span>
+      </span>
+      {editing ? (
+        <>
+          <SessionNoteField initial={s.note} onSave={onNote} label={`Заметка к подходу ${dateText(s.startedAt)}`} focus />
+          <div class="ink-actions">
+            <button type="button" class="ink-button ink-actions__main" onClick={() => setEditing(false)}>
+              Готово
+            </button>
+          </div>
+        </>
+      ) : (
+        s.note && <span class="boss__session-note">{s.note}</span>
+      )}
+    </li>
+  );
+}
+
 interface Props {
   boss: Boss;
   now: number;
@@ -81,11 +119,13 @@ interface Props {
   blocked: string | null;
   onStart: () => void;
   onWin: (note: string) => void;
+  /** Заметка к прошлому подходу — при каждом изменении текста. */
+  onSessionNote: (startedAt: number, note: string) => void;
   onRelease: () => void;
   onArchive: () => void;
 }
 
-export function BossScreen({ boss, now, blocked, onStart, onWin, onRelease, onArchive }: Props) {
+export function BossScreen({ boss, now, blocked, onStart, onWin, onSessionNote, onRelease, onArchive }: Props) {
   const [winning, setWinning] = useState(false);
   const active = boss.status === 'active';
   const n = boss.sessions.length;
@@ -158,12 +198,7 @@ export function BossScreen({ boss, now, blocked, onStart, onWin, onRelease, onAr
           <h2>Подходы · {n}</h2>
           <ol class="boss__sessions">
             {[...boss.sessions].reverse().map((s) => (
-              <li key={s.startedAt} class="boss__session">
-                <span class="small">
-                  {dateText(s.startedAt)} <span class="muted">· {durationText(s.minutes)}</span>
-                </span>
-                {s.note && <span class="boss__session-note">{s.note}</span>}
-              </li>
+              <SessionRow key={s.startedAt} session={s} onNote={(note) => onSessionNote(s.startedAt, note)} />
             ))}
           </ol>
         </section>

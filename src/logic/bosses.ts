@@ -170,6 +170,16 @@ export function addSession(boss: Boss, minutes: number, note?: string): Boss {
   return { ...cancelStopwatch(boss), sessions: [...boss.sessions, session] };
 }
 
+/** Заметка к уже записанному подходу (по времени его начала): новая, исправленная или, если пустая, убранная. */
+export function setSessionNote(boss: Boss, startedAt: number, note: string): Boss {
+  const n = cleanNote(note);
+  const old = boss.sessions.find((s) => s.startedAt === startedAt);
+  if (!old || old.note === n) return boss;
+  const { note: _note, ...rest } = old;
+  const session: BossSession = n ? { ...rest, note: n } : rest;
+  return { ...boss, sessions: boss.sessions.map((s) => (s === old ? session : s)) };
+}
+
 /** Звёзды за подход: у бесконечного босса — за каждый specialEvery-й подход (особый элемент). */
 export function sessionStars(boss: Boss): number {
   if (boss.kind !== 'endless') return 0;

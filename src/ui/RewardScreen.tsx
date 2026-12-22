@@ -3,7 +3,7 @@
 // («Отправила?», находка, итог разбора вакансии).
 
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { BALANCE } from '../config/balance';
 import type { BossSessionDone, CompletedTask } from '../logic/game';
 import type { LootCard as Loot } from '../logic/loot';
@@ -14,6 +14,7 @@ import { daysText, minutesText, plural } from './format';
 import { GoldIcon, XpIcon } from './common';
 import { BRANCH_NAMES, GARDEN_GROWTH, itemName, plantName } from './labels';
 import { PigeonSend } from './PigeonSend';
+import { SessionNoteField } from './SessionNote';
 
 export interface ShownReward extends CompletedTask {
   /** Главная фраза экрана (finish или comeback). */
@@ -183,7 +184,7 @@ function BonusTag({ reward }: { reward: ShownReward }) {
 }
 
 /** Текстовая ссылка внутри строки: «поправить». */
-function InlineLink({ children, onClick }: { children: ComponentChildren; onClick: () => void }) {
+export function InlineLink({ children, onClick }: { children: ComponentChildren; onClick: () => void }) {
   return (
     <button type="button" class="link-button reward__link" onClick={onClick}>
       {children}
@@ -336,21 +337,20 @@ function cleanLine(text: string, maxLength: number): string {
   return text.trim().replace(/\s+/g, ' ').slice(0, maxLength).trim();
 }
 
-/** То же для нескольких строк: переносы остаются, пустых строк подряд не больше одной. */
-function cleanLines(text: string, maxLength: number): string {
-  return text
-    .split('\n')
-    .map((l) => l.replace(/\s+/g, ' ').trim())
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-    .slice(0, maxLength)
-    .trim();
+/** «✓ записано» под линией для письма. */
+function SavedMark() {
+  return (
+    <span class="reward-note__saved">
+      <svg class="reward-note__saved-mark" viewBox="0 0 22 22" aria-hidden="true">
+        <path d="M4 11.5 L9 16.5 L19 4" />
+      </svg>
+      записано
+    </span>
+  );
 }
 
 /**
- * Строка на линии для письма: находка после чтения сообществ, заметка к подходу к боссу.
- * multiline — линованное поле на несколько строк, растёт вместе с текстом (заметка к подходу).
+ * Строка на линии для письма: находка после чтения сообществ, «чего хочется на этой неделе».
  * Записанный текст остаётся на линии, кнопки нет; под линией слева «✓ записано», справа — tag (метка бонуса).
  * Поправила текст — отметка пропадает, снова кнопка. onSave нет — записать уже нельзя: только показать записанное.
  */
@@ -362,7 +362,6 @@ export function InkLine({
   button,
   onSave,
   tag,
-  multiline = false,
 }: {
   question: string;
   hint: string;
@@ -371,27 +370,17 @@ export function InkLine({
   button: string;
   onSave?: (text: string) => void;
   tag?: ComponentChildren;
-  multiline?: boolean;
 }) {
   const [text, setText] = useState(saved ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
-  const areaRef = useRef<HTMLTextAreaElement>(null);
-  // Поле растёт под текст: длинную заметку видно целиком, без прокрутки внутри.
-  useLayoutEffect(() => {
-    const area = areaRef.current;
-    if (!area) return;
-    area.style.height = 'auto';
-    area.style.height = `${area.scrollHeight}px`;
-  }, [text, multiline]);
   if (!saved && !onSave) return null;
-  const clean = multiline ? cleanLines(text, maxLength) : cleanLine(text, maxLength);
+  const clean = cleanLine(text, maxLength);
   const isSaved = saved !== undefined && clean === saved;
   function save(e: Event) {
     e.preventDefault();
     if (!clean || isSaved || !onSave) return;
     // Как в голубятне: сначала отпустить поле, чтобы клавиатура Android дописала слово.
     inputRef.current?.blur();
-    areaRef.current?.blur();
     onSave(clean);
   }
   return (
@@ -399,38 +388,19 @@ export function InkLine({
       <label class="field">
         <span class="reward-note__question">{question}</span>
         <span class="reward-note__hint small">{hint}</span>
-        {multiline ? (
-          <textarea
-            class="ink-area"
-            ref={areaRef}
-            rows={2}
-            maxLength={maxLength}
-            readOnly={!onSave}
-            value={text}
-            onInput={(e) => setText(e.currentTarget.value)}
-          />
-        ) : (
-          <input
-            type="text"
-            class="ink-input"
-            ref={inputRef}
-            maxLength={maxLength}
-            readOnly={!onSave}
-            value={text}
-            onInput={(e) => setText(e.currentTarget.value)}
-          />
-        )}
+        <input
+          type="text"
+          class="ink-input"
+          ref={inputRef}
+          maxLength={maxLength}
+          readOnly={!onSave}
+          value={text}
+          onInput={(e) => setText(e.currentTarget.value)}
+        />
       </label>
       {saved !== undefined && (
         <div class="reward-note__tag-row">
-          {isSaved && (
-            <span class="reward-note__saved">
-              <svg class="reward-note__saved-mark" viewBox="0 0 22 22" aria-hidden="true">
-                <path d="M4 11.5 L9 16.5 L19 4" />
-              </svg>
-              записано
-            </span>
-          )}
+          {isSaved && <SavedMark />}
           {tag}
         </div>
       )}
@@ -462,22 +432,24 @@ function FindingAsk({ reward, onAnswer }: { reward: ShownReward; onAnswer?: (a: 
 
 /**
  * Заметка к подходу к боссу (docs/phase2-plan.md §5.1) — записка внизу экрана награды, как вопрос при остановке.
- * Бонуса нет: заметку потом видно в журнале подходов и при следующем подходе.
+ * Кнопки нет: всё, что написано, сразу сохраняется. Бонуса нет: заметку потом видно в журнале подходов,
+ * где её можно поправить, и при следующем подходе.
  */
 function BossNote({ reward, onNote }: { reward: ShownReward; onNote?: (note: string) => void }) {
   const boss = reward.boss;
-  if (!boss || (!onNote && !boss.note)) return null;
+  if (!boss || !onNote) return null;
   return (
     <section class={`reward-note task--${reward.branch}`}>
-      <InkLine
-        question="Что было в этот раз?"
-        hint="Что нашла, что сделала, с чего начать в следующий раз. Можно и пропустить."
-        multiline
-        saved={boss.note}
-        maxLength={BALANCE.bosses.sessionNoteMaxLength}
-        button="Записать"
-        onSave={onNote}
-      />
+      <label class="field">
+        <span class="reward-note__question">Что было в этот раз?</span>
+        <span class="reward-note__hint small">Что нашла, что сделала, с чего начать в следующий раз. Можно и пропустить.</span>
+        <SessionNoteField initial={boss.note} onSave={onNote} />
+      </label>
+      {boss.note && (
+        <div class="reward-note__tag-row">
+          <SavedMark />
+        </div>
+      )}
     </section>
   );
 }
@@ -518,7 +490,7 @@ interface Props {
   onAnswer?: (answer: StopAnswer) => void;
   /** «Отправила отклик?» — отправка голубя. */
   pigeon?: PigeonQuestion;
-  /** Подход к боссу: записать заметку к подходу; нет — записать уже нельзя. */
+  /** Подход к боссу: сохранить заметку к подходу — при каждом изменении текста. */
   onNote?: (note: string) => void;
 }
 

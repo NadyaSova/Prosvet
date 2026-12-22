@@ -24,6 +24,7 @@ import {
   resumeStopwatch,
   runningBoss,
   sessionStars,
+  setSessionNote,
   startStopwatch,
   stopwatchMs,
   totalMinutes,
@@ -220,6 +221,22 @@ describe('секундомер', () => {
     expect(addSession(startStopwatch(b, NOW), 10, '').sessions[1]).toEqual({ startedAt: NOW, minutes: 10 });
   });
 
+  it('заметку к прошлому подходу можно добавить, исправить и убрать — остальные подходы не меняются', () => {
+    const first = addSession(startStopwatch(finite(), NOW), 25);
+    const b = addSession(startStopwatch(first, NOW + DAY_MS), 10, 'второй');
+    const added = setSessionNote(b, NOW, ' вопросы к ним ');
+    expect(added.sessions).toEqual([
+      { startedAt: NOW, minutes: 25, note: 'вопросы к ним' },
+      { startedAt: NOW + DAY_MS, minutes: 10, note: 'второй' },
+    ]);
+    expect(setSessionNote(added, NOW, 'про кэш').sessions[0]!.note).toBe('про кэш');
+    expect(setSessionNote(added, NOW, '  ').sessions[0]).toEqual({ startedAt: NOW, minutes: 25 });
+    expect(setSessionNote(winBoss(b, NOW + 2 * DAY_MS), NOW, 'после победы').sessions[0]!.note).toBe('после победы');
+    // Ничего не изменилось или такого подхода нет — тот же босс.
+    expect(setSessionNote(b, NOW + DAY_MS, 'второй')).toBe(b);
+    expect(setSessionNote(b, NOW + 1, 'нет такого')).toBe(b);
+  });
+
   it('у побеждённого босса секундомер не запускается', () => {
     expect(() => startStopwatch(winBoss(finite(), NOW), NOW)).toThrow();
   });
@@ -344,7 +361,7 @@ describe('подход как игровое действие', () => {
     expect(r.done.minutes).toBe(50);
     expect(r.state.player.xp.prep).toBe(50);
     expect(r.boss.sessions[0]).toEqual({ startedAt: NOW, minutes: 50, note: 'изучила продукт' });
-    expect(r.done.boss).toEqual({ id: boss.id, kind: 'finite', growth: 'fog', note: 'изучила продукт', capped: false });
+    expect(r.done.boss).toEqual({ id: boss.id, startedAt: NOW, kind: 'finite', growth: 'fog', note: 'изучила продукт', capped: false });
   });
 
   it('забытый секундомер: засчитан предел, на экране награды об этом сказано', () => {

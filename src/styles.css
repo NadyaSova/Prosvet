@@ -2843,10 +2843,11 @@ textarea:focus {
 }
 
 /*
- * «поправить» в строке под названием и «Как получить награду?» на экране героини — того же цвета и начертания,
+ * «поправить» в строке под названием и в журнале подходов и «Как получить награду?» на экране героини — того же цвета и начертания,
  * что строка; отличает пунктирное подчёркивание.
  */
 .reward__time .link-button.reward__link,
+.boss__session .link-button.reward__link,
 .hero-screen__rewards .link-button.reward__link {
   color: inherit;
   font-weight: inherit;

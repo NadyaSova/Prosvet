@@ -3,7 +3,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { addSession, createBoss, pauseStopwatch, startStopwatch } from '../logic/bosses';
+import { addSession, createBoss, pauseStopwatch, setSessionNote, startStopwatch } from '../logic/bosses';
 import { finishBossSession, winBossAction, type GameState } from '../logic/game';
 import { createRng, pickFrom } from '../logic/rng';
 import { emptyValley } from '../logic/valley';
@@ -105,6 +105,23 @@ function Phone({ caption, children }: { caption: string; children: ComponentChil
 }
 
 const noop = () => {};
+
+/** Экран босса; заметки к подходам правятся по-настоящему (до перезагрузки страницы). */
+function BossDemo({ boss, blocked = null }: { boss: Boss; blocked?: string | null }) {
+  const [shown, setShown] = useState(boss);
+  return (
+    <BossScreen
+      boss={shown}
+      now={NOW}
+      blocked={blocked}
+      onStart={noop}
+      onWin={noop}
+      onSessionNote={(startedAt, note) => setShown((b) => setSessionNote(b, startedAt, note))}
+      onRelease={noop}
+      onArchive={noop}
+    />
+  );
+}
 
 /** Награда за подход: правка времени и заметка пересчитывают её с тем же сидом, как в приложении. */
 function SessionReward({ boss, after, caption }: { boss: Boss; after: number; caption: string }) {
@@ -243,37 +260,29 @@ export function BossesSection() {
           <BossFormScreen template={findBossTemplate('scouting-own')} onCreate={noop} />
         </Phone>
         <Phone caption="Интервью из шаблона: «Победа» — подсказка про разбор">
-          <BossScreen boss={TEMPLATE_INTERVIEW} now={NOW} blocked={null} onStart={noop} onWin={noop} onRelease={noop} onArchive={noop} />
+          <BossDemo boss={TEMPLATE_INTERVIEW} />
         </Phone>
       </div>
 
       <h3 class="gallery__row-title">Экран босса</h3>
       <div class="gallery__phones">
         <Phone caption="Конечный, ещё без подходов: сплошной туман">
-          <BossScreen boss={FRESH} now={NOW} blocked={null} onStart={noop} onWin={noop} onRelease={noop} onArchive={noop} />
+          <BossDemo boss={FRESH} />
         </Phone>
-        <Phone caption="Конечный, 4 подхода: проступает силуэт. «Победа» — записка с заметкой">
-          <BossScreen boss={INTERVIEW} now={NOW} blocked={null} onStart={noop} onWin={noop} onRelease={noop} onArchive={noop} />
+        <Phone caption="Конечный, 4 подхода: проступает силуэт. «Победа» — записка с заметкой. В журнале заметку можно поправить или добавить">
+          <BossDemo boss={INTERVIEW} />
         </Phone>
         <Phone caption="Бесконечный, 12 подходов: луг с бабочками">
-          <BossScreen boss={ROLES} now={NOW} blocked={null} onStart={noop} onWin={noop} onRelease={noop} onArchive={noop} />
+          <BossDemo boss={ROLES} />
         </Phone>
         <Phone caption="Нельзя начать: идёт таймер задания">
-          <BossScreen
-            boss={MONEY}
-            now={NOW}
-            blocked="Сейчас идёт таймер задания — подход можно начать, когда он закончится."
-            onStart={noop}
-            onWin={noop}
-            onRelease={noop}
-            onArchive={noop}
-          />
+          <BossDemo boss={MONEY} blocked="Сейчас идёт таймер задания — подход можно начать, когда он закончится." />
         </Phone>
         <Phone caption="Победа — в архиве, с заметкой">
-          <BossScreen boss={WON} now={NOW} blocked={null} onStart={noop} onWin={noop} onRelease={noop} onArchive={noop} />
+          <BossDemo boss={WON} />
         </Phone>
         <Phone caption="Отпущен">
-          <BossScreen boss={RELEASED} now={NOW} blocked={null} onStart={noop} onWin={noop} onRelease={noop} onArchive={noop} />
+          <BossDemo boss={RELEASED} />
         </Phone>
       </div>
 

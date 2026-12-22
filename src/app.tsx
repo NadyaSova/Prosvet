@@ -11,6 +11,7 @@ import {
   releaseBoss,
   resumeStopwatch,
   runningBoss,
+  setSessionNote,
   type NewBoss,
 } from './logic/bosses';
 import { moveObject, syncBossPlaces } from './logic/valley';
@@ -176,7 +177,7 @@ interface TimerRedo {
   open: boolean;
 }
 
-/** То же для подхода к боссу: поправить время или записать заметку (docs/phase2-plan.md §5.1). */
+/** То же для подхода к боссу: поправить время (docs/phase2-plan.md §5.1). Заметка пишется отдельно — saveSessionNote. */
 interface BossRedo {
   kind: 'boss';
   before: GameState;
@@ -623,6 +624,24 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     setFresh(r.boss.id);
   }
 
+  /** Заметка к подходу — с экрана награды или из журнала подходов; сохраняется при каждом изменении текста. */
+  function saveSessionNote(id: string, startedAt: number, note: string) {
+    const boss = findBoss(id);
+    const next = boss && setSessionNote(boss, startedAt, note);
+    if (!next || next === boss) return;
+    const before = bossesRef.current;
+    commit(gameRef.current, { bosses: [next] });
+    const after = bossesRef.current;
+    // Время подхода после этого по-прежнему можно поправить: пересчёт запишет подход уже с этой заметкой.
+    setRewards((q) =>
+      q.map((x) => {
+        const redo = x.redo?.kind === 'boss' && x.redo.bossesAfter === before ? { ...x.redo, bossesAfter: after } : x.redo;
+        if (x.boss?.id !== id || x.boss.startedAt !== startedAt) return { ...x, redo };
+        return { ...x, redo, boss: { ...x.boss, note }, fix: { ...x.fix, note } };
+      }),
+    );
+  }
+
   function winBossNow(id: string, note: string) {
     const r = winBossAction(gameRef.current, bossesRef.current, id, Date.now(), note);
     commit(r.state, { bosses: [r.boss] });
@@ -856,6 +875,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     // Своё задание Зова — ссылка в голубятню; у Отклика вместо неё вопрос «Отправила?».
     const callTask = reward.branch === 'call' && reward.minutes !== undefined && reward.ask !== 'pigeon';
     const close = () => setRewards((q) => q.slice(1));
+    const shownBoss = reward.boss;
     const redo = reward.redo;
     const canRedo = redo !== undefined && redo.after === game && (redo.kind !== 'boss' || redo.bossesAfter === bosses);
     screen = (
@@ -866,7 +886,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
         onLoft={callTask ? () => { close(); go('loft'); } : undefined}
         onCorrect={canRedo ? (minutes) => redoReward(reward, { ...reward.fix, minutes }) : undefined}
         onAnswer={canRedo ? (answer: StopAnswer) => redoReward(reward, { ...reward.fix, answer }) : undefined}
-        onNote={canRedo && reward.boss ? (note) => redoReward(reward, { ...reward.fix, note }) : undefined}
+        onNote={shownBoss && ((note) => saveSessionNote(shownBoss.id, shownBoss.startedAt, note))}
         pigeon={
           reward.ask === 'pigeon'
             ? {
@@ -923,6 +943,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
           blocked={blocked}
           onStart={() => startSession(boss.id)}
           onWin={(note) => winBossNow(boss.id, note)}
+          onSessionNote={(startedAt, note) => saveSessionNote(boss.id, startedAt, note)}
           onRelease={() => endBoss(boss.id, releaseBoss)}
           onArchive={() => endBoss(boss.id, archiveBoss)}
         />

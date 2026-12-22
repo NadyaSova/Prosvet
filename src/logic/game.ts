@@ -98,6 +98,8 @@ export interface CompletedTask {
 /** Подход к боссу на экране награды: что изменилось в долине, заметка, забытый ли секундомер. */
 export interface BossSessionDone {
   id: string;
+  /** Начало подхода — по нему заметка находит свой подход. */
+  startedAt: number;
   kind: Boss['kind'];
   garden?: GardenKind;
   growth: BossGrowth;
@@ -518,7 +520,7 @@ export function finishBossSession(
   };
   const { state: player, report } = applyCompletion(state.player, completion, now, rng);
   const updated = addSession(boss, minutes, options.note);
-  const note = updated.sessions.at(-1)!.note;
+  const { startedAt, note } = updated.sessions.at(-1)!;
   return {
     state: { ...state, player },
     boss: updated,
@@ -533,6 +535,7 @@ export function finishBossSession(
       districtOpened: false,
       boss: {
         id: boss.id,
+        startedAt,
         kind: boss.kind,
         ...(boss.place.garden && { garden: boss.place.garden }),
         growth: lastGrowth(updated),
