@@ -175,68 +175,112 @@ export function focusOf(valley: ValleyState, fresh: string | null): { x: number;
 
 /**
  * Облёт при входе (22.12.2026): от лагеря к краю тумана и обратно к лагерю.
- * Один раз за открытие приложения; возврат на главный экран с других экранов облёт не повторяет.
+ * Бывает при запуске приложения и при возврате в него после FLYOVER.awayMs в фоне: Android часто
+ * не закрывает страницу, даже если убрать приложение из списка недавних. Возврат на главный экран
+ * с других экранов облёт не повторяет.
  */
-let flownOver = false;
+let flyoverPending = true;
+let hiddenAt = 0;
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt >= FLYOVER_AWAY_MS) flyoverPending = true;
+  });
+}
 
 /** Пауза у лагеря перед стартом и у тумана перед возвратом, время на экран пути, пределы длительности прохода — в миллисекундах. */
 const FLYOVER = { pauseMs: 700, msPerScreen: 900, minMs: 1900, maxMs: 5000 } as const;
 
+/** Сколько приложение должно пробыть в фоне, чтобы при возврате облёт повторился. */
+const FLYOVER_AWAY_MS = 60_000;
+
 /** Какая доля экрана видна правее края тумана в дальней точке облёта. */
 const FLYOVER_MIST_SHARE = 0.25;
 
-/** Облёт от левого края к краю тумана (mistX — мировая координата) и обратно. Возвращает отмену. */
+/** Плавный разгон и торможение (как easeInOutCubic). */
+const FLYOVER_EASING = 'cubic-bezier(0.65, 0, 0.35, 1)';
+
+/**
+ * Облёт от левого края к краю тумана (mistX — мировая координата) и обратно.
+ * Панорама не прокручивается, а сдвигается целиком (transform): сдвиг делает сам браузер, отдельно от кода,
+ * поэтому облёт не дёргается, пока приложение занято. Возвращает отмену: панорама встаёт к лагерю.
+ */
 function flyOver(el: HTMLElement, mistX: number): (() => void) | undefined {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const scene = el.firstElementChild as SVGElement | null;
+  if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const view = el.clientWidth;
   const far = Math.min(el.scrollWidth - view, (mistX * view) / VIEW_WIDTH - view * (1 - FLYOVER_MIST_SHARE));
   if (far < view / 2) return; // открыто меньше полутора экранов — облетать нечего
-  const duration = Math.min(FLYOVER.maxMs, Math.max(FLYOVER.minMs, (far / view) * FLYOVER.msPerScreen));
-  let frame = 0;
-  let timer = 0;
-  /** Один проход: от from к to, потом then. */
-  const pass = (from: number, to: number, then?: () => void) => {
-    let start = 0;
-    const step = (t: number) => {
-      if (!start) start = t;
-      const p = Math.min(1, (t - start) / duration);
-      const eased = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
-      el.scrollLeft = from + (to - from) * eased;
-      if (p < 1) frame = requestAnimationFrame(step);
-      else if (then) timer = window.setTimeout(then, FLYOVER.pauseMs);
-      else stop();
-    };
-    frame = requestAnimationFrame(step);
+  const pass = Math.min(FLYOVER.maxMs, Math.max(FLYOVER.minMs, (far / view) * FLYOVER.msPerScreen));
+  const total = 2 * pass + FLYOVER.pauseMs;
+  el.scrollLeft = 0;
+  const at = (x: number) => `translateX(${-x}px)`;
+  const anim = scene.animate(
+    [
+      { offset: 0, transform: at(0), easing: FLYOVER_EASING },
+      { offset: pass / total, transform: at(far) },
+      { offset: (pass + FLYOVER.pauseMs) / total, transform: at(far), easing: FLYOVER_EASING },
+      { offset: 1, transform: at(0) },
+    ],
+    { duration: total, delay: FLYOVER.pauseMs },
+  );
+  const events = ['pointerdown', 'touchstart', 'wheel'];
+  const detach = () => {
+    for (const type of events) el.removeEventListener(type, hold);
   };
-  timer = window.setTimeout(() => pass(0, far, () => pass(far, 0)), FLYOVER.pauseMs);
-  // Тронули панораму — облёт останавливается там, где был.
-  const stop = () => {
-    clearTimeout(timer);
-    cancelAnimationFrame(frame);
-    for (const type of ['pointerdown', 'touchstart', 'wheel']) el.removeEventListener(type, stop);
+  // Тронули панораму — облёт останавливается там, где был: сдвиг превращается в прокрутку.
+  const hold = () => {
+    const x = -new DOMMatrixReadOnly(getComputedStyle(scene).transform).m41;
+    detach();
+    anim.cancel();
+    el.scrollLeft = x;
   };
-  for (const type of ['pointerdown', 'touchstart', 'wheel']) el.addEventListener(type, stop, { passive: true });
-  return stop;
+  for (const type of events) el.addEventListener(type, hold, { passive: true });
+  anim.finished.then(detach, () => {});
+  return () => {
+    detach();
+    anim.cancel();
+  };
 }
 
 /** Панорама в карточке главного экрана: видно VIEW_WIDTH единиц, остальное листается вбок. */
 export function ValleyView(props: SceneProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
 
-  // Панорама останавливается на левом крае, с лагерем (11.12.2026); при входе в приложение — после облёта от тумана.
+  // Панорама останавливается на левом крае, с лагерем (11.12.2026); при входе в приложение — после облёта до тумана и обратно.
   // Только что выросшее — исключение: панорама листается к нему, чтобы рост был виден.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    if (!props.fresh) {
-      el.scrollLeft = 0;
-      if (flownOver) return;
-      flownOver = true;
-      return flyOver(el, sceneOf(props.valley, props.bosses ?? NO_BOSSES).mistX);
+    if (props.fresh) {
+      flyoverPending = false;
+      const k = el.clientWidth / VIEW_WIDTH;
+      el.scrollLeft = Math.max(0, focusOf(props.valley, props.fresh).x * k - el.clientWidth / 2);
+      return;
     }
-    flownOver = true;
-    const k = el.clientWidth / VIEW_WIDTH;
-    el.scrollLeft = Math.max(0, focusOf(props.valley, props.fresh).x * k - el.clientWidth / 2);
+    el.scrollLeft = 0;
+    let cancel: (() => void) | undefined;
+    const tryFly = () => {
+      if (!flyoverPending || document.visibilityState !== 'visible') return;
+      flyoverPending = false;
+      const { valley, bosses = NO_BOSSES } = propsRef.current;
+      cancel?.();
+      cancel = flyOver(el, sceneOf(valley, bosses).mistX);
+    };
+    // Ушли в фон посреди облёта — панорама встаёт к лагерю; вернулись — облёт заново, если пора.
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') return tryFly();
+      cancel?.();
+      cancel = undefined;
+    };
+    tryFly();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      cancel?.();
+    };
   }, [props.fresh]);
 
   return (
