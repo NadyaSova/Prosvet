@@ -717,51 +717,98 @@ h2 {
   width: 100%;
 }
 
-/* Подпись и строка «Посадить» — рядом, если хватает ширины, иначе одна под другой. От левого края, как шапка. */
-.valley-screen__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  width: 100%;
-  margin: -8px 0 0;
-}
-
-.valley-screen__note {
-  flex: 1 1 260px;
-  margin: 0;
-}
-
-.valley-screen__bar .plant-row {
-  flex: 1 1 auto;
-}
-
-/* Выбор места: что посадить, подсказка, «Отмена». */
-.choose-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  width: 100%;
-}
-
-.choose-bar__seeds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  width: 100%;
-}
-
-.choose-bar__seeds .choice {
+/* Долина и листок мешочка поверх неё. */
+.valley-stage {
   position: relative;
-  min-height: 36px;
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--text-sm);
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
 .choice--on .muted {
   color: inherit;
   opacity: 0.8;
+}
+
+/* Мешочек с семенами в шапке: золото, как метки наград («★ Хватит на …»), а не чернила служебных кнопок. */
+.backbar__end .icon-button.seed-bag {
+  background: color-mix(in srgb, var(--color-gold) 22%, var(--color-sky));
+  box-shadow: inset 0 0 0 1.5px var(--color-gold);
+  color: var(--color-gold-ink);
+}
+
+.backbar__end .icon-button.seed-bag[aria-pressed='true'] {
+  background: var(--color-gold-ink);
+  box-shadow: none;
+  color: var(--color-paper);
+}
+
+.seed-sheet__backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+/* Листок «что посадить»: бумага у правого верхнего угла долины, под мешочком. */
+.seed-sheet {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 88px);
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(calc(100% - 2 * var(--space-2)), 4 * 88px + 3 * var(--space-2) + 2 * var(--space-3));
+  max-height: calc(100% - 2 * var(--space-2));
+  overflow: auto;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-dialog);
+  animation: seed-sheet-in 0.16s ease-out;
+}
+
+@keyframes seed-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.seed-sheet__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: center;
+  cursor: pointer;
+}
+
+.seed-sheet__item .good__art {
+  width: 64px;
+  height: 64px;
+}
+
+@media (hover: hover) {
+  .seed-sheet__item:hover {
+    background-color: rgba(90, 55, 25, 0.08);
+  }
+}
+
+.seed-sheet__item:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seed-sheet {
+    animation: none;
+  }
 }
 
 /* Телефон держат вертикально — экран повёрнут на бок, верх у правого края телефона.
@@ -777,14 +824,6 @@ h2 {
     padding: var(--space-3) max(16px, env(safe-area-inset-bottom)) var(--space-3) max(16px, env(safe-area-inset-top));
     transform-origin: top left;
     transform: rotate(90deg);
-  }
-
-  .valley-screen--turn .valley-screen__bar {
-    margin-top: -4px;
-  }
-
-  .valley-screen--turn .valley-screen__bar .plant-row {
-    flex: none;
   }
 
   .valley-screen--turn .valley-big {
@@ -2822,7 +2861,6 @@ textarea:focus {
 
 /* Кнопки меньше 44 px: видимая часть прежняя, а нажимать можно и вокруг — до 44 px.
    Кнопкам в ряду добавляем только сверху и снизу, чтобы области не наезжали на соседей. */
-.choose-bar__seeds .choice::before,
 .task__other::before,
 .coupons__given summary::before {
   content: '';

@@ -133,13 +133,15 @@ export interface PickSpot {
 
 /**
  * Выбор на картине: места кружками, нажатие — в onPick (id — номер места).
- * objects — это метки у того, что можно пересадить, а не свободные места; from — что пересаживают сейчас.
+ * objects — это метки у того, что можно пересадить, а не свободные места; from — что пересаживают сейчас,
+ * нажатие на него — в onFrom (оставить на месте).
  */
 export interface ScenePick {
   spots: readonly PickSpot[];
   onPick: (id: number) => void;
   objects?: boolean;
   from?: { x: number; y: number };
+  onFrom?: () => void;
 }
 
 /** Куда можно поставить предмет из запаса: места растений семени и саженцу, места светлячков — светлячкам. */
@@ -464,15 +466,17 @@ export function ValleyScene({
       {pick && (
         <g class="valley__pick">
           {pick.from && (
-            // Что пересаживают: золотое кольцо у основания, не нажимается.
-            <circle
-              cx={pick.from.x}
-              cy={pick.from.y}
-              r={5.5 * depthScale(pick.from.y)}
-              fill="none"
-              stroke={PALETTE.gold}
-              stroke-width="1.6"
-            />
+            // Что пересаживают: золотое кольцо у основания. Нажатие на него — оставить на месте.
+            <g
+              transform={`translate(${pick.from.x} ${pick.from.y})`}
+              class={pick.onFrom ? 'pick-spot' : undefined}
+              role={pick.onFrom ? 'button' : undefined}
+              aria-label={pick.onFrom ? 'Оставить на месте' : undefined}
+              onClick={pick.onFrom}
+            >
+              {pick.onFrom && <circle r={11 * depthScale(pick.from.y)} fill="transparent" />}
+              <circle r={5.5 * depthScale(pick.from.y)} fill="none" stroke={PALETTE.gold} stroke-width="1.6" />
+            </g>
           )}
           {pick.spots.map((s) => {
             const k = depthScale(s.y);

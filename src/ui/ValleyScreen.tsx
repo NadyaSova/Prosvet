@@ -1,8 +1,9 @@
 // Долина крупно (#/valley): во весь экран, листается во все стороны, увеличивается щипком двумя пальцами
-// или кнопками «+» и «−». Открывается с левого края, с лагерем. Подпись, «Посадить» и «Пересадить» — за кнопкой
-// с карандашом в шапке, по умолчанию спрятаны. Здесь же можно посадить семена из запаса:
-// экран сам подъезжает к новому растению, и оно растёт крупно. Если картина ниже окна, она стоит внизу,
-// а сверху — то же небо.
+// или кнопками «+» и «−». Открывается с левого края, с лагерем. Кнопка с карандашом в шапке включает пересадку
+// (золотые кружки у всего, что можно пересадить). Золотой мешочек в шапке (он есть, только если есть что
+// посадить) открывает листок с тем, что в запасе: рисунок будущего растения или редкости, название, сколько.
+// Посадила — экран сам подъезжает к новому растению, и оно растёт крупно. Строк под шапкой нет: долина всегда
+// на всю высоту. Если картина ниже окна, она стоит внизу, а сверху — то же небо.
 //
 // На телефоне, который держат вертикально, экран повёрнут на бок: верх картины — у правого края телефона.
 // Телефон поворачивают против часовой стрелки, и долина во весь экран. Листание пальцем на повёрнутом экране
@@ -11,24 +12,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Feather } from '../logic/pigeons';
 import type { FireLevel } from '../logic/streak';
-import {
-  canPlantItem,
-  choosesSpot,
-  districtCapacity,
-  isPlantItem,
-  movables,
-  moveSpots,
-  sceneOf,
-  type ValleyObjectRef,
-} from '../logic/valley';
+import { canPlantItem, choosesSpot, isPlantItem, movables, moveSpots, type ValleyObjectRef } from '../logic/valley';
 import { VIEW_WIDTH, WORLD } from '../logic/valley-district';
-import type { Boss, PlantKind, ValleyState } from '../model/types';
+import type { Boss, ValleyState } from '../model/types';
 import { BackBar } from './common';
-import { plural } from './format';
-import { plantName, valleyObjectName } from './labels';
+import { itemName, plantName, valleyObjectName } from './labels';
+import { ItemArt } from './shop-art';
 import { GARDEN_NAMES } from './valley/garden-art';
 import { LANDMARK_NAMES } from './valley/landmark-art';
-import { PlantRow } from './valley/PlantRow';
 import { focusOf, pickSpots, SCENE_HEIGHT, ValleyScene, type ScenePick } from './valley/ValleyView';
 
 interface Props {
@@ -63,6 +54,8 @@ function objectName(o: ValleyObjectRef, valley: ValleyState, bosses: readonly Bo
   return name ? name.toLowerCase() : '';
 }
 
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** Шаг кнопок «+» и «−». */
 const STEP = 1.5;
 
@@ -93,10 +86,12 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
   const [item, setItem] = useState<string | null>(() =>
     choosing && inventory.includes(choosing) && canPlantItem(valley, choosing) ? choosing : null,
   );
-  // Пересадка: null — нет; id null — выбирают, что пересадить; id — выбирают, куда.
-  const [moving, setMoving] = useState<{ id: string | null } | null>(null);
-  // Подпись, «Посадить» и «Пересадить» спрятаны за кнопкой с карандашом: по умолчанию долина на всю высоту.
+  // Что пересаживают: null — выбирают, что пересадить; id — выбирают, куда.
+  const [movingId, setMovingId] = useState<string | null>(null);
+  // Кнопка с карандашом: пока нажата, у всего, что можно пересадить, — золотые кружки.
   const [editing, setEditing] = useState(false);
+  // Открыт ли мешочек — список того, что можно посадить.
+  const [bagOpen, setBagOpen] = useState(false);
   const turned = useTurned();
   const turnedRef = useRef(turned);
   turnedRef.current = turned;
@@ -294,9 +289,13 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     <button
       type="button"
       class="icon-button"
-      aria-label="Посадить и пересадить"
+      aria-label="Пересадить"
       aria-pressed={editing}
-      onClick={() => setEditing(!editing)}
+      onClick={() => {
+        setEditing(!editing);
+        setMovingId(null);
+        setBagOpen(false);
+      }}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M5 19l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L9 17.5z" />
@@ -305,19 +304,14 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     </button>
   );
 
-  const scene = useMemo(() => sceneOf(valley), [valley]);
-  const n = scene.plants.length;
-  const grown = `${n} ${plural(n, ['растение', 'растения', 'растений'])}`;
-
-  // Семена и саженцы в запасе — по видам, сколько каждого.
-  const seeds = useMemo(() => {
+  // Что можно посадить из запаса — по видам, сколько каждого, в порядке появления.
+  const plantable = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const i of inventory) if (isPlantItem(i)) counts.set(i, (counts.get(i) ?? 0) + 1);
+    for (const i of inventory) if (canPlantItem(valley, i)) counts.set(i, (counts.get(i) ?? 0) + 1);
     return [...counts];
-  }, [inventory]);
+  }, [inventory, valley]);
   const choosingNow = item !== null && inventory.includes(item) && choosesSpot(item) && canPlantItem(valley, item) ? item : null;
   const spots = useMemo(() => (choosingNow ? pickSpots(valley, choosingNow) : []), [choosingNow, valley]);
-  const choosingPlant = choosingNow !== null && isPlantItem(choosingNow);
 
   function pickSlot(slot: number) {
     if (!choosingNow) return;
@@ -325,11 +319,46 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     setItem(null);
   }
 
-  // Пересадка. Пока сажают из запаса, пересадки нет.
+  /** Выбрали в мешочке: семени, саженцу и светлячкам — выбор места, оленю и радуге — сразу на своё место. */
+  function choose(i: string) {
+    setBagOpen(false);
+    if (choosesSpot(i)) setItem(i);
+    else {
+      setItem(null);
+      onPlant(i);
+    }
+  }
+
+  // Мешочек «нажат», пока открыт список или выбирают место. Нажатый — всё отменяет.
+  const bagOn = bagOpen || choosingNow !== null;
+  const bagButton = plantable.length > 0 && (
+    <button
+      type="button"
+      class="icon-button seed-bag"
+      aria-label="Посадить из запаса"
+      aria-pressed={bagOn}
+      aria-expanded={bagOpen}
+      onClick={() => {
+        if (bagOn) {
+          setBagOpen(false);
+          setItem(null);
+        } else setBagOpen(true);
+      }}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        {/* Мешочек: собранный верх, завязка, круглое дно, на боку семечко. */}
+        <path d="M9.2 8.6 7.4 4.6l2.6 1 2-1.6 2 1.6 2.6-1-1.8 4" />
+        <path d="M8.6 8.6h6.8" />
+        <path d="M9.2 8.6C5.6 10.8 4.4 16 5.6 18.6c.7 1.5 2.2 2 4 2h4.8c1.8 0 3.3-.5 4-2 1.2-2.6 0-7.8-3.6-10" />
+        <path d="M12 12.6c-1.4 1.2-1.4 3.4 0 4.6 1.4-1.2 1.4-3.4 0-4.6z" fill="currentColor" stroke-width="1" />
+      </svg>
+    </button>
+  );
+
+  // Пересадка — пока нажат карандаш. Пока сажают из запаса, пересадки нет.
   const canMove = useMemo(() => movables(valley, bosses), [valley, bosses]);
-  const movingNow = choosingNow ? null : moving;
-  const target = movingNow?.id ? (canMove.find((o) => o.id === movingNow.id) ?? null) : null;
-  const targetName = target ? objectName(target, valley, bosses) : '';
+  const movingNow = editing && !choosingNow && canMove.length > 0;
+  const target = movingNow && movingId ? (canMove.find((o) => o.id === movingId) ?? null) : null;
   let pick: ScenePick | undefined;
   if (choosingNow) {
     pick = { spots, onPick: pickSlot };
@@ -337,97 +366,58 @@ export function ValleyScreen({ valley, bosses, fire, feathers, cloakStage, fresh
     pick = {
       spots: moveSpots(valley, target.id).map((s) => ({ id: s.spot, x: s.x, y: s.y })),
       from: target,
+      onFrom: () => setMovingId(null),
       onPick: (spot) => {
         onMove(target.id, spot);
-        setMoving(null);
+        setMovingId(null);
       },
     };
   } else if (movingNow) {
     pick = {
       spots: canMove.map((o, i) => ({ id: i, x: o.x, y: o.y, label: objectName(o, valley, bosses) })),
       objects: true,
-      onPick: (i) => setMoving({ id: canMove[i]!.id }),
+      onPick: (i) => setMovingId(canMove[i]!.id),
     };
   }
 
   return (
     <main class={turned ? 'screen valley-screen valley-screen--turn' : 'screen valley-screen'}>
       <BackBar title="Долина">
+        {bagButton}
         {editButton}
         {zoom}
       </BackBar>
-      {(choosingNow || movingNow || editing) && (
-        <div class="valley-screen__bar">
-          {choosingNow ? (
-            <div class="choose-bar">
-              {choosingPlant && seeds.length > 1 && (
-                <div class="choose-bar__seeds" role="group" aria-label="Что посадить">
-                  {seeds.map(([kind, count]) => (
-                    <button
-                      type="button"
-                      key={kind}
-                      class={kind === choosingNow ? 'choice choice--on' : 'choice'}
-                      aria-pressed={kind === choosingNow}
-                      onClick={() => setItem(kind)}
-                    >
-                      {plantName({ kind: kind as PlantKind, size: 'medium' })}
-                      {count > 1 && <span class="muted"> ×{count}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <p class="small valley-screen__note">
-                {choosingPlant ? `Куда посадить: ${plantName({ kind: choosingNow as PlantKind, size: 'medium' })}?` : 'Куда выпустить светлячков?'}{' '}
-                Нажми на светлый кружок.
-              </p>
-              <button type="button" class="link-button" onClick={() => setItem(null)}>
-                Отмена
-              </button>
-            </div>
-          ) : movingNow ? (
-            <div class="choose-bar">
-              <p class="small valley-screen__note">
-                {target
-                  ? `Куда ${target.type === 'plant' ? 'пересадить' : 'перенести'}: ${targetName}? Нажми на светлый кружок.`
-                  : 'Что пересадить? Нажми на золотой кружок у растения, редкости или сооружения.'}
-              </p>
-              {target && (
-                <button type="button" class="link-button" onClick={() => setMoving({ id: null })}>
-                  Другое
-                </button>
-              )}
-              <button type="button" class="link-button" onClick={() => setMoving(null)}>
-                Отмена
-              </button>
-            </div>
-          ) : (
-            <>
-              <p class="muted small valley-screen__note">
-                {scene.open ? `Выросло ${grown}. Тумана больше нет.` : `Выросло ${grown} из ${districtCapacity(valley)}.`} Размер — двумя
-                пальцами или кнопками.
-              </p>
-              <PlantRow valley={valley} inventory={inventory} onPlant={onPlant} onChoose={setItem} />
-              {canMove.length > 0 && (
-                <button type="button" class="link-button" onClick={() => setMoving({ id: null })}>
-                  Пересадить
-                </button>
-              )}
-            </>
+      <div class="valley-stage">
+        <div class="valley-big" ref={boxRef}>
+          {scale !== null && (
+            <ValleyScene
+              valley={valley}
+              bosses={bosses}
+              fire={fire}
+              feathers={feathers}
+              cloakStage={cloakStage}
+              fresh={fresh}
+              style={{ width: `${WORLD.width * scale}px`, height: `${SCENE_HEIGHT * scale}px` }}
+              pick={pick}
+            />
           )}
         </div>
-      )}
-      <div class="valley-big" ref={boxRef}>
-        {scale !== null && (
-          <ValleyScene
-            valley={valley}
-            bosses={bosses}
-            fire={fire}
-            feathers={feathers}
-            cloakStage={cloakStage}
-            fresh={fresh}
-            style={{ width: `${WORLD.width * scale}px`, height: `${SCENE_HEIGHT * scale}px` }}
-            pick={pick}
-          />
+        {bagOpen && plantable.length > 0 && (
+          <>
+            {/* Нажатие мимо листка закрывает его. */}
+            <div class="seed-sheet__backdrop" onClick={() => setBagOpen(false)} />
+            <div class="seed-sheet" role="group" aria-label="Что посадить">
+              {plantable.map(([i, count]) => (
+                <button type="button" key={i} class="seed-sheet__item" onClick={() => choose(i)}>
+                  <ItemArt item={i} />
+                  <span class="seed-sheet__name">
+                    {isPlantItem(i) ? capitalize(plantName({ kind: i, size: 'medium' })) : itemName(i)}
+                    {count > 1 && <span class="muted"> ×{count}</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </main>

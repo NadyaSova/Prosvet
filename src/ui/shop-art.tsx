@@ -1,6 +1,7 @@
-// Картинки товаров лавки: те же рисунки, что в долине (растения, редкости, вещи лагеря), в маленькой рамке.
+// Картинки товаров лавки и предметов запаса: те же рисунки, что в долине (растения, редкости, вещи лагеря),
+// в маленькой рамке.
 
-import type { SceneDecor } from '../logic/valley';
+import { isDecorItem, isPlantItem, type SceneDecor } from '../logic/valley';
 import type { Good } from '../logic/shop';
 import { DECOR_ANCHORS } from '../logic/valley-district';
 import { CampArt } from './valley/camp-art';
@@ -47,4 +48,11 @@ export function GoodArt({ good }: { good: Good }) {
       {art}
     </svg>
   );
+}
+
+/** Картинка предмета из запаса (семя, саженец, редкость): что из него выйдет в долине. */
+export function ItemArt({ item }: { item: string }) {
+  if (isDecorItem(item)) return <GoodArt good={{ kind: 'decor', id: item, price: 0 }} />;
+  if (isPlantItem(item)) return <GoodArt good={{ kind: 'plant', id: item, price: 0 }} />;
+  return null;
 }
