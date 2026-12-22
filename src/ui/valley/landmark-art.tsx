@@ -777,7 +777,6 @@ function StoneCircle({ rng }: { rng: Rng }) {
   }).sort((a, b) => a.y - b.y);
   return (
     <g>
-      <Shadow rx={52} />
       {/* трава внутри круга светлее, посередине плоский камень */}
       <ellipse cx="0" cy="-13" rx="52" ry="14" fill={PALETTE.hillFar} opacity="0.55" />
       {/* мелкие цветы в траве */}

@@ -36,12 +36,12 @@ function ValleyTile({ kind, size }: { kind: LandmarkKind; size: number }) {
   );
 }
 
-export function LandmarksSection() {
+export function LandmarksSection({ kinds = LANDMARK_KINDS }: { kinds?: readonly LandmarkKind[] }) {
   return (
     <section class="card">
       <h2>Сооружения боссов</h2>
       <p class="muted small">Рисунок — только само сооружение, без тумана.</p>
-      {LANDMARK_KINDS.map((kind) => (
+      {kinds.map((kind) => (
         <div key={kind}>
           <h3 class="gallery__row-title">{LANDMARK_NAMES[kind]}: три сида</h3>
           <div class="gallery__landmarks">
@@ -56,7 +56,7 @@ export function LandmarksSection() {
       ))}
       <h3 class="gallery__row-title">В размере долины: рамка высотой 60, рядом большой дуб (42) и средняя сосна (29)</h3>
       <div class="gallery__landmarks">
-        {LANDMARK_KINDS.map((kind) => (
+        {kinds.map((kind) => (
           <figure key={kind}>
             <ValleyTile kind={kind} size={60} />
             <figcaption class="muted small">{LANDMARK_NAMES[kind]}</figcaption>
