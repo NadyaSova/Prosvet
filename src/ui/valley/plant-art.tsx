@@ -522,7 +522,8 @@ function Flax({ size, rng }: { size: PlantSize; rng: Rng }) {
     <>
       {Array.from({ length: n }, (_, i) => {
         const x = (i - (n - 1) / 2) * 2.5 + (rng() - 0.5) * 1.2;
-        const h = vary(rng, 10, 0.2);
+        // Ниже маленьких деревьев (правка 22.12.2026: было 10 — лён бывал выше маленькой яблони).
+        const h = vary(rng, 6.5, 0.2);
         const lean = (rng() - 0.5) * 2.2;
         const tx = x + lean;
         const side = rng() < 0.5 ? -1 : 1;
@@ -780,14 +781,15 @@ function Sunflower({ size, rng }: { size: PlantSize; rng: Rng }) {
     <>
       {Array.from({ length: n }, (_, i) => {
         const x = (i - (n - 1) / 2) * 4 + (rng() - 0.5);
-        const h = vary(rng, 14, 0.15);
+        // Ниже маленьких деревьев (правка 22.12.2026: было 14 и головка 2,6 — подсолнух бывал выше дерева).
+        const h = vary(rng, 8, 0.15);
         return (
           <g key={i}>
             <line x1={x} y1={0} x2={x} y2={-h} stroke={STEM} stroke-width="0.9" />
             <ellipse cx={x - 1.6} cy={-h * 0.35} rx={1.8} ry={0.8} fill={STEM_LEAF} transform={`rotate(25 ${x - 1.6} ${-h * 0.35})`} />
             <ellipse cx={x + 1.6} cy={-h * 0.5} rx={1.8} ry={0.8} fill={STEM_LEAF_LIGHT} transform={`rotate(-25 ${x + 1.6} ${-h * 0.5})`} />
-            <circle cx={x} cy={-h} r={2.6} fill="#f6c330" />
-            <circle cx={x} cy={-h} r={1.2} fill="#66442c" />
+            <circle cx={x} cy={-h} r={2.3} fill="#f6c330" />
+            <circle cx={x} cy={-h} r={1.05} fill="#66442c" />
           </g>
         );
       })}
