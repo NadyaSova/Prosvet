@@ -173,19 +173,68 @@ export function focusOf(valley: ValleyState, fresh: string | null): { x: number;
   return { x: p.x, y: p.y - VIEW_TOP };
 }
 
+/**
+ * Облёт при входе (22.12.2026): от лагеря к краю тумана и обратно к лагерю.
+ * Один раз за открытие приложения; возврат на главный экран с других экранов облёт не повторяет.
+ */
+let flownOver = false;
+
+/** Пауза у лагеря перед стартом и у тумана перед возвратом, время на экран пути, пределы длительности прохода — в миллисекундах. */
+const FLYOVER = { pauseMs: 700, msPerScreen: 900, minMs: 1900, maxMs: 5000 } as const;
+
+/** Какая доля экрана видна правее края тумана в дальней точке облёта. */
+const FLYOVER_MIST_SHARE = 0.25;
+
+/** Облёт от левого края к краю тумана (mistX — мировая координата) и обратно. Возвращает отмену. */
+function flyOver(el: HTMLElement, mistX: number): (() => void) | undefined {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const view = el.clientWidth;
+  const far = Math.min(el.scrollWidth - view, (mistX * view) / VIEW_WIDTH - view * (1 - FLYOVER_MIST_SHARE));
+  if (far < view / 2) return; // открыто меньше полутора экранов — облетать нечего
+  const duration = Math.min(FLYOVER.maxMs, Math.max(FLYOVER.minMs, (far / view) * FLYOVER.msPerScreen));
+  let frame = 0;
+  let timer = 0;
+  /** Один проход: от from к to, потом then. */
+  const pass = (from: number, to: number, then?: () => void) => {
+    let start = 0;
+    const step = (t: number) => {
+      if (!start) start = t;
+      const p = Math.min(1, (t - start) / duration);
+      const eased = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
+      el.scrollLeft = from + (to - from) * eased;
+      if (p < 1) frame = requestAnimationFrame(step);
+      else if (then) timer = window.setTimeout(then, FLYOVER.pauseMs);
+      else stop();
+    };
+    frame = requestAnimationFrame(step);
+  };
+  timer = window.setTimeout(() => pass(0, far, () => pass(far, 0)), FLYOVER.pauseMs);
+  // Тронули панораму — облёт останавливается там, где был.
+  const stop = () => {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    for (const type of ['pointerdown', 'touchstart', 'wheel']) el.removeEventListener(type, stop);
+  };
+  for (const type of ['pointerdown', 'touchstart', 'wheel']) el.addEventListener(type, stop, { passive: true });
+  return stop;
+}
+
 /** Панорама в карточке главного экрана: видно VIEW_WIDTH единиц, остальное листается вбок. */
 export function ValleyView(props: SceneProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Панорама открывается с левого края, с лагерем (11.12.2026). Только что выросшее — исключение:
-  // панорама листается к нему, чтобы рост был виден.
+  // Панорама останавливается на левом крае, с лагерем (11.12.2026); при входе в приложение — после облёта от тумана.
+  // Только что выросшее — исключение: панорама листается к нему, чтобы рост был виден.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     if (!props.fresh) {
       el.scrollLeft = 0;
-      return;
+      if (flownOver) return;
+      flownOver = true;
+      return flyOver(el, sceneOf(props.valley, props.bosses ?? NO_BOSSES).mistX);
     }
+    flownOver = true;
     const k = el.clientWidth / VIEW_WIDTH;
     el.scrollLeft = Math.max(0, focusOf(props.valley, props.fresh).x * k - el.clientWidth / 2);
   }, [props.fresh]);
