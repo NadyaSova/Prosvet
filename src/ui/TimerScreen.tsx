@@ -1,10 +1,11 @@
 // Экран идущего таймера. SPEC.md §7.3: пауз сколько угодно, «Закончила раньше», отмена без штрафа.
+// Задание без времени: часы идут вверх, кольца прогресса нет, кнопка — «Закончила».
 // После конца запланированного времени таймер считает переработку: часы показывают «+мм:сс», кнопка — «Закончила».
 
 import type { RunningTask } from '../logic/game';
-import { canPause, elapsedMs, isFinished, overtimeMs, remainingMs } from '../logic/timer';
+import { canPause, elapsedMs, isFinished, isOpen, overtimeMs, remainingMs } from '../logic/timer';
 import { BranchChip } from './common';
-import { clockText } from './format';
+import { clockText, stopwatchText } from './format';
 
 interface Props {
   timer: RunningTask;
@@ -24,8 +25,14 @@ const CIRCLE = 2 * Math.PI * R;
 
 export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinish, onCancel, onJournal }: Props) {
   const paused = timer.pausedAt !== null;
-  const over = isFinished(timer, now);
-  const done = Math.min(1, elapsedMs(timer, now) / timer.durationMs);
+  const open = isOpen(timer);
+  const over = !open && isFinished(timer, now);
+  // Закончить — главная кнопка, когда план отработан или его нет.
+  const finishFirst = over || open;
+  const done = open ? 0 : Math.min(1, elapsedMs(timer, now) / timer.durationMs);
+  let clock = clockText(remainingMs(timer, now));
+  if (open) clock = stopwatchText(elapsedMs(timer, now));
+  else if (over) clock = `+${clockText(overtimeMs(timer, now))}`;
 
   return (
     <main class="screen timer">
@@ -35,19 +42,22 @@ export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinish, o
       <div class={`timer__ring ${over ? 'timer__ring--over' : ''} ${paused ? 'timer__ring--paused' : ''}`}>
         <svg viewBox="0 0 200 200" aria-hidden="true">
           <circle cx="100" cy="100" r={R} class="timer__track" />
-          <circle
-            cx="100"
-            cy="100"
-            r={R}
-            class="timer__arc"
-            stroke-dasharray={CIRCLE}
-            stroke-dashoffset={CIRCLE * (1 - done)}
-            transform="rotate(-90 100 100)"
-          />
+          {!open && (
+            <circle
+              cx="100"
+              cy="100"
+              r={R}
+              class="timer__arc"
+              stroke-dasharray={CIRCLE}
+              stroke-dashoffset={CIRCLE * (1 - done)}
+              transform="rotate(-90 100 100)"
+            />
+          )}
         </svg>
         <div class="timer__center">
-          <div class="timer__clock">{over ? `+${clockText(overtimeMs(timer, now))}` : clockText(remainingMs(timer, now))}</div>
+          <div class="timer__clock">{clock}</div>
           {over && <div class="muted small">сверх плана</div>}
+          {open && !paused && <div class="muted small">без времени</div>}
           {paused && <div class="muted small">на паузе</div>}
         </div>
       </div>
@@ -60,21 +70,21 @@ export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinish, o
             Открыть Летопись
           </button>
         )}
-        {over && (
+        {finishFirst && (
           <button type="button" class="button" onClick={onFinish}>
             Закончила
           </button>
         )}
         {paused ? (
-          <button type="button" class={over ? 'button button--secondary' : 'button'} onClick={onResume}>
+          <button type="button" class={finishFirst ? 'button button--secondary' : 'button'} onClick={onResume}>
             Продолжить
           </button>
         ) : (
-          <button type="button" class={over ? 'button button--secondary' : 'button'} disabled={!canPause(timer, now)} onClick={onPause}>
+          <button type="button" class={finishFirst ? 'button button--secondary' : 'button'} disabled={!canPause(timer, now)} onClick={onPause}>
             Пауза
           </button>
         )}
-        {!over && (
+        {!finishFirst && (
           <button type="button" class="button button--secondary" onClick={onFinish}>
             Закончила раньше
           </button>
@@ -85,9 +95,10 @@ export function TimerScreen({ timer, now, phrase, onPause, onResume, onFinish, o
       </div>
 
       <p class="muted small timer__hint">
-        {over
-          ? 'Время задания вышло, таймер считает дальше — всё сверх плана тоже засчитается.'
-          : 'Можно свернуть приложение или выключить экран — время считается. И после конца тоже: переработка засчитается.'}
+        {open && 'Можно свернуть приложение или выключить экран — время считается, пока не нажмёшь «Закончила».'}
+        {over && 'Время задания вышло, таймер считает дальше — всё сверх плана тоже засчитается.'}
+        {!finishFirst &&
+          'Можно свернуть приложение или выключить экран — время считается. И после конца тоже: переработка засчитается.'}
       </p>
     </main>
   );

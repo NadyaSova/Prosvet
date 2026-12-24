@@ -1,5 +1,6 @@
 // Экраны по адресу после #: #/settings, #/custom, #/loft, #/hero (героиня и ветки), #/journal (Летопись), #/valley (долина крупно), #/shop (лавка),
 // #/bosses (боссы),
+// #/my (мои задания),
 // #/note/<id> (записка, снятая с доски, поверх главного экрана).
 // Главный экран — без #.
 // Переход вперёд добавляет запись в историю, поэтому системная кнопка «Назад» на Android возвращает на главный.
@@ -75,6 +76,16 @@ export function bossRoute(route: string): BossRoute | null {
   if (route === 'bosses/new/own') return { view: 'form', template: null };
   if (route.startsWith('bosses/new/')) return { view: 'form', template: decodeURIComponent(route.slice('bosses/new/'.length)) };
   if (route.startsWith('boss/')) return { view: 'boss', id: decodeURIComponent(route.slice('boss/'.length)) };
+  return null;
+}
+
+/** Мои задания: #/my — список, #/my/<id> — записка поверх списка, #/my/edit/<id> — правка. */
+export type MyTasksRoute = { view: 'list'; note: string | null } | { view: 'edit'; id: string };
+
+export function myTasksRoute(route: string): MyTasksRoute | null {
+  if (route === 'my') return { view: 'list', note: null };
+  if (route.startsWith('my/edit/')) return { view: 'edit', id: decodeURIComponent(route.slice('my/edit/'.length)) };
+  if (route.startsWith('my/')) return { view: 'list', note: decodeURIComponent(route.slice('my/'.length)) };
   return null;
 }
 

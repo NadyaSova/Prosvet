@@ -2,8 +2,8 @@
 
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import type { RewardPreview } from '../logic/preview';
-import type { TaskTemplate } from '../model/types';
+import { openRate, type RewardPreview } from '../logic/preview';
+import type { BoardTask, TaskTemplate } from '../model/types';
 import { minutesText, plural } from './format';
 import { BRANCH_NAMES, goodAccusative } from './labels';
 import { goHome } from './router';
@@ -101,12 +101,18 @@ export function BranchChip({ branch }: { branch: TaskTemplate['branch'] }) {
   return <span class={`chip chip--${branch}`}>{BRANCH_NAMES[branch]}</span>;
 }
 
+/** Время задания: «15 минут», «без времени», у мгновенных — «сразу». */
+function timeText(task: BoardTask): string {
+  if (task.kind === 'timed') return minutesText(task.minutes);
+  return task.kind === 'open' ? 'без времени' : 'сразу';
+}
+
 /** Ветка и время задания: «Подготовка · 15 минут». */
-export function TaskMeta({ task }: { task: TaskTemplate }) {
+export function TaskMeta({ task }: { task: BoardTask }) {
   return (
     <div class="task__meta small">
       <span class="task__branch">{BRANCH_NAMES[task.branch]}</span>
-      <span class="muted"> · {task.kind === 'timed' ? minutesText(task.minutes) : 'сразу'}</span>
+      <span class="muted"> · {timeText(task)}</span>
     </div>
   );
 }
@@ -143,6 +149,22 @@ export function TaskReward({ reward, branch }: { reward: RewardPreview; branch: 
   );
 }
 
+/** Награда задания без времени: «+2 [росток] +1 [монета] за каждые 2 минуты». */
+export function OpenReward({ branch }: { branch: TaskTemplate['branch'] }) {
+  const { minutes, xp, gold } = openRate();
+  return (
+    <>
+      <span class="bonus-tag__part task__reward-xp">
+        +{xp} <XpIcon branch={branch} />
+      </span>
+      <span class="bonus-tag__part task__reward-gold">
+        +{gold} <GoldIcon />
+      </span>
+      <span class="muted small task__reward-rate">за каждые {minutesText(minutes)}</span>
+    </>
+  );
+}
+
 /**
  * Задание-записка на доске: название, ветка и время, под ними — награда (reward). Нажатие на записку снимает её
  * с доски (onOpen). Кнопка — название, растянутое на всю записку; children (например, «Другое») лежат поверх
@@ -154,7 +176,7 @@ export function TaskCard({
   onOpen,
   children,
 }: {
-  task: TaskTemplate;
+  task: BoardTask;
   reward?: RewardPreview;
   onOpen: () => void;
   children?: ComponentChildren;
@@ -166,6 +188,11 @@ export function TaskCard({
       </button>
       <TaskMeta task={task} />
       {reward && <TaskReward reward={reward} branch={task.branch} />}
+      {task.kind === 'open' && (
+        <div class="task__reward">
+          <OpenReward branch={task.branch} />
+        </div>
+      )}
       {children}
     </article>
   );

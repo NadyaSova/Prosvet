@@ -8,6 +8,7 @@ import type {
   Boss,
   Finding,
   LoftState,
+  MyTask,
   Pigeon,
   PlayerState,
   Settings,
@@ -42,13 +43,15 @@ export interface KvMap {
   shop: ShopState;
   /** Итоги недели: когда показаны и «что хочется». Появилось на шаге 10 фазы 2; в старых базах и копиях записи нет. */
   week: WeekState;
+  /** «Мои задания» по порядку: доска, потом стопка. Появились 24.12.2026; в старых базах и копиях записи нет. */
+  myTasks: MyTask[];
 }
 
 export interface PhraseHistory {
   recent: string[];
 }
 export type KvKey = keyof KvMap;
-export const KV_KEYS: readonly KvKey[] = ['player', 'settings', 'board', 'timer', 'phrases', 'loft', 'valley', 'shop', 'week'];
+export const KV_KEYS: readonly KvKey[] = ['player', 'settings', 'board', 'timer', 'phrases', 'loft', 'valley', 'shop', 'week', 'myTasks'];
 
 export interface ProsvetSchema extends DBSchema {
   kv: { key: string; value: unknown };

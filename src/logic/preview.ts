@@ -3,6 +3,7 @@
 // полосы опыта ветки и золота до ближайшей цели и растение, которое вырастет в долине.
 // Чистые функции. Бонус за ответ при остановке и карта добычи случайны или зависят от ответа — их здесь нет.
 
+import { BALANCE } from '../config/balance';
 import { PLANT_KINDS, type Branch, type PlantKind, type PlantSize, type PlayerState, type TaskTemplate, type ValleyState } from '../model/types';
 import { rewardFactor } from './game';
 import { levelInfo } from './progression';
@@ -76,6 +77,12 @@ export function goldGoal(player: PlayerState, valley: ValleyState, gold: number)
     ? opened.reduce((a, b) => (b.price > a.price ? b : a))
     : wanted.reduce((a, b) => (b.price < a.price ? b : a));
   return { good, before: player.gold, after, affordable: after >= good.price, left: Math.max(0, good.price - after) };
+}
+
+/** Награда задания без времени: сколько опыта и золота за каждые minutes минут — чтобы оба числа были целыми. */
+export function openRate(): { minutes: number; xp: number; gold: number } {
+  const minutes = Math.ceil(1 / BALANCE.gold.perTimedMinute);
+  return { minutes, xp: minutes * BALANCE.xp.perTimedMinute, gold: minutes * BALANCE.gold.perTimedMinute };
 }
 
 export function previewReward(task: TaskTemplate, player: PlayerState, valley: ValleyState): RewardPreview {

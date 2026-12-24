@@ -384,3 +384,16 @@ describe('вопросы при остановке', () => {
     expect(r.done?.report.bonus).toEqual(BALANCE.tasks.stopBonus.sent);
   });
 });
+
+describe('своё задание без времени', () => {
+  it('награда за прошедшие минуты; доска не меняется, плана нет', () => {
+    const g = newGame();
+    const started = startTimedTask(g, { templateId: 'my-1', title: 'Повторить индексы', branch: 'prep', minutes: 0 }, NOW);
+    const r = finishTimedTask(started, DEFAULT_TASKS, NOW + 23 * MIN, PHRASE)!;
+    expect(r.done).toMatchObject({ title: 'Повторить индексы', minutes: 23, full: true, templateId: 'my-1' });
+    expect(r.done.plannedMinutes).toBeUndefined();
+    expect(r.state.player.xp.prep).toBe(23);
+    expect(r.state.board.taskIds).toEqual(g.board.taskIds);
+    expect(r.state.timer).toBeNull();
+  });
+});

@@ -640,3 +640,29 @@ describe('итоги недели', () => {
     expect(data.week.wishes).toEqual([{ week: 20_000, text: 'Тестовое' }]);
   });
 });
+
+describe('мои задания', () => {
+  const list = [
+    { id: 'my-1', title: 'Повторить индексы', branch: 'prep', minutes: null, createdAt: 1 },
+    { id: 'my-2', title: 'Почитать про Outbox', branch: 'craft', minutes: 25, createdAt: 2 },
+  ] as const;
+
+  it('в старой базе списка нет — он пуст', async () => {
+    expect((await loadAppData(await freshDb(), NOW)).myTasks).toEqual([]);
+  });
+
+  it('сохраняются по порядку и попадают в резервную копию', async () => {
+    const db = await freshDb();
+    await setKv(db, 'myTasks', [...list]);
+    const copy = parseSnapshot(serializeSnapshot(await exportSnapshot(db, NOW)));
+    const other = await freshDb();
+    await importSnapshot(other, copy);
+    expect((await loadAppData(other, NOW)).myTasks).toEqual(list);
+  });
+
+  it('испорченные записи отбрасываются, непонятное время — без времени', async () => {
+    const db = await freshDb();
+    await setKv(db, 'myTasks', [null, { id: 'x' }, { ...list[1], branch: 'nope' }, { ...list[1], minutes: 7 }, list[1]] as never);
+    expect((await loadAppData(db, NOW)).myTasks).toEqual([{ ...list[1], minutes: null }]);
+  });
+});

@@ -56,6 +56,19 @@ interface TaskTemplateBase {
 export type TaskTemplate = TaskTemplateBase &
   ({ kind: 'timed'; minutes: TaskMinutes } | { kind: 'instant'; instant: InstantKind });
 
+/** Записка на доске: задание из набора или своё без времени (open) — таймер просто идёт, пока его не остановят. */
+export type BoardTask = TaskTemplate | (TaskTemplateBase & { kind: 'open' });
+
+/** Своё задание на потом («Мои задания»). Хранятся списком: первые висят на доске, остальные в стопке. */
+export interface MyTask {
+  id: string;
+  title: string;
+  branch: Branch;
+  /** null — без времени. */
+  minutes: TaskMinutes | null;
+  createdAt: number;
+}
+
 export interface StreakState {
   /** Первый день текущей серии; null — серии нет (ещё не было или прервалась). */
   startDay: Day | null;

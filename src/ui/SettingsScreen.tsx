@@ -32,7 +32,7 @@ export function SettingsScreen(p: Props) {
 
       <section class="card">
         <h2>Задания на доске</h2>
-        <p class="muted small">Без галочки задание не появляется на доске. Свои задания добавляются через «Своё задание» на главном экране.</p>
+        <p class="muted small">Без галочки задание не появляется на доске. Пока на доске висят «Мои задания», этих там нет.</p>
         {BRANCHES.map((b) => {
           const list = tasks.filter((t) => t.branch === b);
           if (list.length === 0) return null;

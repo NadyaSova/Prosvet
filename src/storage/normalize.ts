@@ -17,6 +17,7 @@ import {
   DECOR_KINDS,
   GARDEN_KINDS,
   LANDMARK_KINDS,
+  TASK_MINUTES,
   type Achievement,
   type Boss,
   type BossSession,
@@ -37,6 +38,7 @@ import {
   PLANT_SIZES,
   type BoardState,
   type LoftState,
+  type MyTask,
   type Pigeon,
   type PigeonLook,
   type PigeonOutcome,
@@ -147,6 +149,20 @@ export function normalizeTask(raw: unknown): TaskTemplate | null {
 
 export function normalizeTasks(raw: readonly unknown[]): TaskTemplate[] {
   return raw.map(normalizeTask).filter((t) => t !== null);
+}
+
+/** «Мои задания»: без id, названия или с неизвестной веткой — отбрасываются; непонятное время — без времени. */
+export function normalizeMyTasks(raw: unknown): MyTask[] {
+  const out: MyTask[] = [];
+  for (const t of Array.isArray(raw) ? raw : []) {
+    if (!isObject(t) || typeof t.id !== 'string' || typeof t.title !== 'string') continue;
+    const branch = migrateBranch(t.branch);
+    const title = t.title.trim();
+    if (!branch || !title || out.some((x) => x.id === t.id)) continue;
+    const minutes = TASK_MINUTES.find((m) => m === t.minutes) ?? null;
+    out.push({ id: t.id, title, branch, minutes, createdAt: typeof t.createdAt === 'number' ? t.createdAt : 0 });
+  }
+  return out;
 }
 
 export function normalizeSettings(raw: unknown, now: number): Settings {

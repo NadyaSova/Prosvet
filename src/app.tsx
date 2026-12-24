@@ -42,6 +42,8 @@ import {
   type TimerFix,
 } from './logic/game';
 import { allSkills, createEntry, updateEntry, type EntryFields } from './logic/journal';
+import { addMyTask, editMyTask, nextMyTasks, removeMyTask, returnMyTask, type MyTaskInput } from './logic/my-tasks';
+import { previewReward } from './logic/preview';
 import { pickPhrase } from './logic/phrases';
 import { buyCoupon, buyGood, removePrize, savePrize, setCouponGiven, type Good, type PrizeInput } from './logic/shop';
 import { cloakView, dueQuestion, feathersOf, markAsked } from './logic/pigeons';
@@ -51,7 +53,7 @@ import { mergeTemplates } from './logic/tasks';
 import { createRng, randomSeed } from './logic/rng';
 import { dayOf } from './logic/time';
 import { endsAt, isFinished, limitAt, reachedLimit, settleTimer } from './logic/timer';
-import type { Achievement, Boss, Branch, Day, Finding, LoftState, Pigeon, Settings, ShopState, StopAnswer, TaskTemplate, WeekState } from './model/types';
+import type { Achievement, BoardTask, Boss, Branch, Day, Finding, LoftState, MyTask, Pigeon, Settings, ShopState, StopAnswer, TaskTemplate, WeekState } from './model/types';
 import { requestPersistence, type Persistence } from './storage/browser';
 import { openProsvetDb, type ProsvetDb } from './storage/db';
 import {
@@ -60,7 +62,6 @@ import {
   listCustomTasks,
   loadAppData,
   putAchievement,
-  putCustomTask,
   saveGame,
   setKv,
   type AppData,
@@ -71,7 +72,7 @@ import { BossFormScreen } from './ui/BossFormScreen';
 import { BossTemplatesScreen } from './ui/BossTemplatesScreen';
 import { BossScreen } from './ui/BossScreen';
 import { BossVictoryScreen, type ShownVictory } from './ui/BossVictoryScreen';
-import { CustomTaskScreen, type CustomTaskInput, type DoneTaskInput } from './ui/CustomTaskScreen';
+import { CustomTaskScreen, type DoneTaskInput } from './ui/CustomTaskScreen';
 import { FeatherScreen, type ShownFeather } from './ui/FeatherScreen';
 import { minutesText } from './ui/format';
 import { JournalEntryScreen } from './ui/JournalEntryScreen';
@@ -79,13 +80,14 @@ import { JournalScreen } from './ui/JournalScreen';
 import { LoftScreen } from './ui/LoftScreen';
 import { HeroScreen } from './ui/HeroScreen';
 import { MainScreen } from './ui/MainScreen';
+import { MyTasksScreen } from './ui/MyTasksScreen';
 import { askNotificationPermission, signalTimerEnd } from './ui/notify';
 import { saveReminderPlan, startReminder } from './ui/reminder';
 import { reminderPlan } from './logic/reminders';
-import { RewardScreen, type ShownReward } from './ui/RewardScreen';
+import { RewardScreen, type KeepChoice, type ShownReward } from './ui/RewardScreen';
 import { CouponScreen } from './ui/CouponScreen';
 import { PrizeScreen } from './ui/PrizeScreen';
-import { bossRoute, go, goHome, journalRoute, replaceRoute, shopRoute, useRoute, valleyRoute } from './ui/router';
+import { bossRoute, go, goHome, goHomeThen, journalRoute, myTasksRoute, replaceRoute, shopRoute, useRoute, valleyRoute } from './ui/router';
 import { SettingsScreen } from './ui/SettingsScreen';
 import { startDrive } from './drive/controller';
 import { ShopScreen } from './ui/ShopScreen';
@@ -204,6 +206,8 @@ type QueuedReward = ShownReward & {
   findingId?: string;
   /** Куда улетел голубь, отправленный с этого экрана. */
   sentTo?: string;
+  /** Сделано своё задание из «Моих заданий»: сама записка и что с ней решено. Она уже убрана из списка. */
+  mine?: { task: MyTask; choice: KeepChoice };
 };
 
 /** Завершение таймера: по концу времени или «закончила раньше» — или при открытии приложения. */
@@ -249,6 +253,9 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
   });
   const [settings, setSettings] = useState<Settings>(initial.settings);
   const [custom, setCustom] = useState<TaskTemplate[]>(initialCustom);
+  /** «Мои задания» по порядку: доска, потом стопка. */
+  const [myTasks, setMyTasks] = useState<readonly MyTask[]>(initial.myTasks);
+  const myTasksRef = useRef<readonly MyTask[]>(initial.myTasks);
   /** Экраны наград — по очереди (например, вышло время таймера, пока писалась запись в журнал). */
   const [rewards, setRewards] = useState<QueuedReward[]>([]);
   const rewardSeq = useRef(0);
@@ -346,7 +353,36 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
       streakPhrase: r.streakMilestones.length > 0 ? takePhrase('streak') : undefined,
     };
     const seq = ++rewardSeq.current;
-    setRewards((q) => [...q, { ...shown, seq, redo }]);
+    // Сделанное своё задание сразу уходит из списка; «Оставить» на экране награды вернёт его в стопку.
+    const task = myTasksRef.current.find((t) => t.id === done.templateId);
+    if (task) saveMyTasks(removeMyTask(myTasksRef.current, task.id));
+    setRewards((q) => [...q, { ...shown, seq, redo, ...(task && { mine: { task, choice: 'drop' as const } }) }]);
+  }
+
+  // Мои задания
+
+  function saveMyTasks(next: readonly MyTask[]) {
+    myTasksRef.current = next;
+    setMyTasks(next);
+    setKv(db, 'myTasks', [...next]).catch((e: unknown) => setSaveError(String(e)));
+  }
+
+  /** Ответ на «Что сделать с запиской?» — действует сразу, его можно переменить. */
+  function keepMyTask(seq: number, task: MyTask, choice: KeepChoice) {
+    saveMyTasks(choice === 'keep' ? returnMyTask(myTasksRef.current, task) : removeMyTask(myTasksRef.current, task.id));
+    setRewards((q) => q.map((x) => (x.seq === seq ? { ...x, mine: { task, choice } } : x)));
+  }
+
+  function writeMyTask(input: MyTaskInput): MyTask {
+    saveMyTasks(addMyTask(myTasksRef.current, input, `my-${crypto.randomUUID()}`, Date.now()));
+    return myTasksRef.current.at(-1)!;
+  }
+
+  async function deleteMyTask(id: string, noteOpen: boolean) {
+    const task = myTasksRef.current.find((t) => t.id === id);
+    if (!task || !(await ask(`Удалить задание «${task.title}»?`, { ok: 'Удалить', cancel: 'Оставить', danger: true }))) return;
+    saveMyTasks(removeMyTask(myTasksRef.current, id));
+    if (noteOpen) goHome();
   }
 
   /** Завершает идущий таймер (сейчас) и показывает награду, которую можно будет поправить. */
@@ -484,12 +520,10 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     goHome();
   }
 
-  function startTemplate(t: TaskTemplate) {
-    if (t.kind === 'timed') {
-      startTimed({ templateId: t.id, title: t.title, branch: t.branch, minutes: t.minutes });
-    } else {
-      go('journal/new');
-    }
+  function startTemplate(t: BoardTask) {
+    if (t.kind === 'instant') go('journal/new');
+    // Без времени — таймер с нулевым планом: идёт вверх (logic/timer.ts, isOpen).
+    else startTimed({ templateId: t.id, title: t.title, branch: t.branch, minutes: t.kind === 'timed' ? t.minutes : 0 });
   }
 
   async function finishEarly() {
@@ -720,24 +754,6 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     if (p) commit(gameRef.current, { pigeons: [markAsked(p, Date.now())] });
   }
 
-  async function startCustom(input: CustomTaskInput) {
-    let templateId = `once-${crypto.randomUUID()}`;
-    if (input.save) {
-      const t: TaskTemplate = {
-        id: `custom-${crypto.randomUUID()}`,
-        branch: input.branch,
-        kind: 'timed',
-        minutes: input.minutes,
-        onBoard: true,
-        title: input.title,
-      };
-      await putCustomTask(db, t);
-      setCustom((list) => [...list, t]);
-      templateId = t.id;
-    }
-    startTimed({ templateId, title: input.title, branch: input.branch, minutes: input.minutes });
-  }
-
   /** «Уже сделала»: засчитывается сразу, без таймера. */
   function doneCustom(input: DoneTaskInput) {
     const at = Date.now();
@@ -794,6 +810,8 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     setSettings(data.settings);
     weekRef.current = data.week;
     setWeek(data.week);
+    myTasksRef.current = data.myTasks;
+    setMyTasks(data.myTasks);
     setCustom(nextCustom);
     templatesRef.current = mergeTemplates(DEFAULT_TASKS, nextCustom, data.settings.hiddenTaskIds);
     refresh();
@@ -815,6 +833,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
   const valleyView = valleyRoute(route);
   const shopView = shopRoute(route);
   const bossView = bossRoute(route);
+  const myView = myTasksRoute(route);
   const onMain =
     !reward &&
     !feather &&
@@ -826,6 +845,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     !valleyView &&
     !shopView &&
     !bossView &&
+    !myView &&
     !['loft', 'hero', 'settings', 'custom', 'week'].includes(route);
 
   const stopwatchScreen = (boss: Boss, back: boolean) => (
@@ -876,6 +896,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
     const callTask = reward.branch === 'call' && reward.minutes !== undefined && reward.ask !== 'pigeon';
     const close = () => setRewards((q) => q.slice(1));
     const shownBoss = reward.boss;
+    const mine = reward.mine;
     const redo = reward.redo;
     const canRedo = redo !== undefined && redo.after === game && (redo.kind !== 'boss' || redo.bossesAfter === bosses);
     screen = (
@@ -887,6 +908,7 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
         onCorrect={canRedo ? (minutes) => redoReward(reward, { ...reward.fix, minutes }) : undefined}
         onAnswer={canRedo ? (answer: StopAnswer) => redoReward(reward, { ...reward.fix, answer }) : undefined}
         onNote={shownBoss && ((note) => saveSessionNote(shownBoss.id, shownBoss.startedAt, note))}
+        keep={mine && { value: mine.choice, onPick: (choice) => keepMyTask(reward.seq, mine.task, choice) }}
         pigeon={
           reward.ask === 'pigeon'
             ? {
@@ -1048,8 +1070,34 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
         onCancel={cancel}
       />
     );
-  } else if (route === 'custom') {
-    screen = <CustomTaskScreen onStart={(input) => void startCustom(input)} onDone={doneCustom} />;
+  } else if (route === 'custom' || myView?.view === 'edit') {
+    const edited = myView?.view === 'edit' ? myTasks.find((t) => t.id === myView.id) : undefined;
+    screen = (
+      <CustomTaskScreen
+        key={edited?.id ?? 'new'}
+        task={edited}
+        onSave={(input) => {
+          if (edited) saveMyTasks(editMyTask(myTasksRef.current, edited.id, input));
+          else writeMyTask(input);
+          goHome();
+        }}
+        onStart={(input) => {
+          const t = writeMyTask(input);
+          goHomeThen(() => startTimed({ templateId: t.id, title: t.title, branch: t.branch, minutes: t.minutes ?? 0 }));
+        }}
+        onDone={doneCustom}
+      />
+    );
+  } else if (myView) {
+    screen = (
+      <MyTasksScreen
+        tasks={myTasks}
+        openId={myView.note}
+        rewardOf={(t) => (t.kind === 'open' ? undefined : previewReward(t, game.player, game.valley))}
+        onStart={startTemplate}
+        onDelete={(id) => void deleteMyTask(id, myView.note !== null)}
+      />
+    );
   } else {
     screen = (
       <MainScreen
@@ -1060,7 +1108,10 @@ function Game({ db, initial, initialCustom, persistence }: GameProps) {
         news={news}
         onDismissNews={() => setNews(null)}
         onStart={startTemplate}
+        myTasks={myTasks}
+        onDeleteMyTask={(id) => void deleteMyTask(id, true)}
         onReroll={() => {
+          if (myTasksRef.current.length > 0) return saveMyTasks(nextMyTasks(myTasksRef.current));
           const next = rerollBoard(gameRef.current, templatesRef.current, Date.now(), Math.random);
           if (next) commit(next);
         }}

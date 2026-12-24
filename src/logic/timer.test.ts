@@ -9,6 +9,7 @@ import {
   nudgeMinutes,
   endsAt,
   isFinished,
+  isOpen,
   limitAt,
   overtimeMs,
   pauseTimer,
@@ -148,5 +149,34 @@ describe('правка времени', () => {
     expect(nudgeMinutes(1, -1)).toBe(CORRECTION_MIN);
     expect(nudgeMinutes(3, 1)).toBe(5);
     expect(nudgeMinutes(CORRECTION_MAX, 1)).toBe(CORRECTION_MAX);
+  });
+});
+
+describe('задание без времени', () => {
+  const t = startTimer('my-1', 0, T0);
+  const loot = BALANCE.timer.openLootFromMinutes;
+
+  it('идёт вверх до предела', () => {
+    expect(isOpen(t)).toBe(true);
+    expect(isOpen(startTimer('x', 15, T0))).toBe(false);
+    expect(elapsedMs(t, T0 + 40 * MIN)).toBe(40 * MIN);
+    expect(reachedLimit(t, T0 + 40 * MIN)).toBe(false);
+    expect(reachedLimit(t, T0 + BALANCE.timer.maxMinutes * MIN)).toBe(true);
+  });
+
+  it('засчитываются целые минуты, карта добычи — не за любую мелочь', () => {
+    expect(settleTimer(t, T0 + MIN - 1)).toBeNull();
+    expect(settleTimer(t, T0 + (loot - 1) * MIN)).toEqual({ minutes: loot - 1, full: false });
+    expect(settleTimer(t, T0 + 23.5 * MIN)).toEqual({ minutes: 23, full: true });
+  });
+
+  it('паузы не считаются', () => {
+    const resumed = resumeTimer(pauseTimer(t, T0 + 10 * MIN), T0 + 30 * MIN);
+    expect(settleTimer(resumed, T0 + 32 * MIN)).toEqual({ minutes: 12, full: true });
+  });
+
+  it('правка времени: то же правило карты', () => {
+    expect(correctSettlement(t, loot - 1).full).toBe(false);
+    expect(correctSettlement(t, loot).full).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ const MS_PER_MINUTE = 60_000;
 export interface TimerState {
   templateId: string;
   startedAt: number;
+  /** Запланированное время; 0 — задание без времени: таймер идёт вверх, пока его не остановят. */
   durationMs: number;
   /** Момент начала текущей паузы; null — таймер идёт. */
   pausedAt: number | null;
@@ -33,6 +34,14 @@ export function startTimer(templateId: string, minutes: number, now: number): Ti
     pausedAt: null,
     pausedMs: 0,
   };
+}
+
+/** Задание без времени. */
+export const isOpen = (t: TimerState): boolean => t.durationMs === 0;
+
+/** Полностью ли засчитано: отработан план, а без плана — хватает ли минут на карту добычи. */
+function isFull(t: TimerState, minutes: number): boolean {
+  return minutes >= (isOpen(t) ? BALANCE.timer.openLootFromMinutes : plannedMinutes(t));
 }
 
 /** Дольше таймер не считает: забытый таймер. Задание длиннее предела считает только своё время. */
@@ -108,7 +117,7 @@ export const CORRECTION_MAX = BALANCE.timer.maxCorrectedMinutes;
  */
 export function correctSettlement(t: TimerState, minutes: number): TimerSettlement {
   const m = Math.min(CORRECTION_MAX, Math.max(CORRECTION_MIN, Math.round(minutes)));
-  return { minutes: m, full: m >= plannedMinutes(t) };
+  return { minutes: m, full: isFull(t, m) };
 }
 
 /**
@@ -127,11 +136,12 @@ export function nudgeMinutes(minutes: number, dir: 1 | -1): number {
 /**
  * Итог таймера: запланированное время отработано — оно и целые минуты переработки;
  * закончила раньше — целые отработанные минуты.
+ * Без времени — целые минуты; карта добычи от BALANCE.timer.openLootFromMinutes.
  * null — отработано меньше минимума, засчитывать нечего (как отмена).
  */
 export function settleTimer(t: TimerState, now: number): TimerSettlement | null {
   const minutes = Math.floor(elapsedMs(t, now) / MS_PER_MINUTE);
-  if (isFinished(t, now)) return { minutes: Math.max(plannedMinutes(t), minutes), full: true };
+  if (!isOpen(t) && isFinished(t, now)) return { minutes: Math.max(plannedMinutes(t), minutes), full: true };
   if (minutes < BALANCE.timer.minPartialMinutes) return null;
-  return { minutes, full: false };
+  return { minutes, full: isOpen(t) && isFull(t, minutes) };
 }

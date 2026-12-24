@@ -97,7 +97,11 @@ function correctionHint(reward: ShownReward, minutes: number): string {
     const from = BALANCE.bosses.lootFromMinutes;
     return minutes >= from ? 'С картой добычи.' : `Меньше ${minutesText(from)} — без карты добычи.`;
   }
-  const planned = reward.plannedMinutes ?? 0;
+  const planned = reward.plannedMinutes;
+  if (planned === undefined) {
+    const from = BALANCE.timer.openLootFromMinutes;
+    return minutes >= from ? 'С картой добычи.' : `Меньше ${minutesText(from)} — без карты добычи.`;
+  }
   return `Задание было на ${minutesText(planned)}. ${minutes >= planned ? 'Засчитается полностью, с картой добычи.' : 'Меньше — без карты добычи.'}`;
 }
 
@@ -480,6 +484,33 @@ function StopAsk({ reward, onAnswer, pigeon }: { reward: ShownReward; onAnswer?:
   return <section class={`reward-note task--${reward.branch}`}>{body}</section>;
 }
 
+/** Что будет с запиской своего задания: убрать или вернуть в стопку. */
+export type KeepChoice = 'drop' | 'keep';
+
+/** Своё задание сделано: по умолчанию записка уже убрана, «Оставить» возвращает её в конец стопки. */
+function KeepAsk({ branch, keep }: { branch: ShownReward['branch']; keep: { value: KeepChoice; onPick: (v: KeepChoice) => void } }) {
+  return (
+    <section class={`reward-note task--${branch}`}>
+      <Question>Что сделать с запиской?</Question>
+      <Answers
+        options={[
+          ['drop', 'Убрать: дело сделано'],
+          ['keep', 'Оставить: ещё вернусь к этому'],
+        ]}
+        value={keep.value}
+        onPick={keep.onPick}
+      />
+    </section>
+  );
+}
+
+/** Почему карты добычи нет. */
+function noLootText(reward: ShownReward): string {
+  if (reward.boss) return `Карта добычи — за подход от ${minutesText(BALANCE.bosses.lootFromMinutes)}.`;
+  if (reward.plannedMinutes === undefined) return `Карта добычи — если заниматься хотя бы ${minutesText(BALANCE.timer.openLootFromMinutes)}.`;
+  return 'Карта добычи — за полное время.';
+}
+
 interface Props {
   reward: ShownReward;
   onClose: () => void;
@@ -492,9 +523,11 @@ interface Props {
   pigeon?: PigeonQuestion;
   /** Подход к боссу: сохранить заметку к подходу — при каждом изменении текста. */
   onNote?: (note: string) => void;
+  /** Своё задание: убрать записку или оставить. */
+  keep?: { value: KeepChoice; onPick: (v: KeepChoice) => void };
 }
 
-export function RewardScreen({ reward, onClose, onLoft, onCorrect, onAnswer, pigeon, onNote }: Props) {
+export function RewardScreen({ reward, onClose, onLoft, onCorrect, onAnswer, pigeon, onNote, keep }: Props) {
   const [flipped, setFlipped] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const r = reward.report;
@@ -566,7 +599,7 @@ export function RewardScreen({ reward, onClose, onLoft, onCorrect, onAnswer, pig
         </button>
       ) : (
         <p class="muted small">
-          {reward.boss ? `Карта добычи — за подход от ${minutesText(BALANCE.bosses.lootFromMinutes)}.` : 'Карта добычи — за полное время.'}
+          {noLootText(reward)}
         </p>
       )}
 
@@ -604,6 +637,7 @@ export function RewardScreen({ reward, onClose, onLoft, onCorrect, onAnswer, pig
 
       <StopAsk reward={reward} onAnswer={onAnswer} pigeon={pigeon} />
       <BossNote reward={reward} onNote={onNote} />
+      {keep && <KeepAsk branch={reward.branch} keep={keep} />}
 
       <button type="button" class="button reward__next" onClick={onClose}>
         Дальше

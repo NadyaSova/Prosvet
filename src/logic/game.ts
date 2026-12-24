@@ -47,6 +47,7 @@ import { dayOf } from './time';
 import {
   correctSettlement,
   endsAt,
+  isOpen,
   pauseTimer,
   plannedMinutes,
   reachedLimit,
@@ -75,7 +76,7 @@ export interface CompletedTask {
   title: string;
   branch: Branch;
   report: RewardReport;
-  /** Для таймерного задания: засчитанные и запланированные минуты. */
+  /** Для таймерного задания: засчитанные и запланированные минуты; плана нет — задание без времени. */
   minutes?: number;
   plannedMinutes?: number;
   /** false — «закончила раньше». */
@@ -255,7 +256,7 @@ export function finishTimedTask(
       branch: t.branch,
       report,
       minutes: settled.minutes,
-      plannedMinutes: plannedMinutes(t),
+      ...(!isOpen(t) && { plannedMinutes: plannedMinutes(t) }),
       full: settled.full,
       whileAway: false,
       planted: grown.planted,

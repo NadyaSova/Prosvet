@@ -1008,8 +1008,6 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  /* Отступ до плиток разделов под доской. */
-  margin-bottom: var(--space-4);
 }
 
 /* Круглые кнопки внизу доски, справа под записками: «+» (своё задание) и смена заданий. */
@@ -1018,6 +1016,59 @@ h2 {
   justify-content: flex-end;
   gap: var(--space-3);
   margin: -4px 2px 0 0;
+}
+
+/* Стопка своих заданий: верхняя записка с числом, под ней край ещё двух. */
+.board__stack {
+  position: relative;
+  width: 92px;
+  height: 44px;
+  margin: -3px auto -3px 2px;
+  padding: 4px 2px;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.board__stack::before,
+.board__stack::after,
+.board__stack-top {
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-paper);
+}
+
+.board__stack::before,
+.board__stack::after {
+  content: '';
+  position: absolute;
+  inset: 4px 2px;
+}
+
+.board__stack::before {
+  background: color-mix(in srgb, var(--color-wood) 22%, var(--color-paper));
+  transform: rotate(4deg);
+}
+
+.board__stack::after {
+  background: color-mix(in srgb, var(--color-wood) 10%, var(--color-paper));
+  transform: rotate(-3deg);
+}
+
+.board__stack-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.board__stack:active {
+  transform: scale(0.96);
 }
 
 .board__knob {
@@ -1354,6 +1405,11 @@ h2 {
   color: var(--color-gold-ink);
 }
 
+/* «за каждые 2 минуты» у заданий без времени. */
+.task__reward-rate {
+  font-weight: 400;
+}
+
 .goal-tag {
   display: inline-flex;
   align-items: center;
@@ -1580,6 +1636,76 @@ h2 {
 
 .note__start {
   margin-top: var(--space-2);
+}
+
+.note__rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  font-weight: 550;
+}
+
+/* Своё задание: «Изменить» и «Удалить» — чернилами, тише дощечек. */
+.note__own {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-6);
+}
+
+.ink-link {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.ink-link--danger {
+  color: var(--color-error);
+}
+
+/* Мои задания: строка — название с веткой и временем, справа корзина. */
+.my-tasks {
+  padding-bottom: var(--space-1);
+}
+
+.card.my-tasks h2 {
+  margin-bottom: var(--space-1);
+}
+
+.my-tasks__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-top: 1px solid var(--color-line);
+}
+
+.my-tasks__open {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.my-tasks__delete {
+  flex: none;
+  margin-right: -12px;
+  color: var(--color-text-muted);
+}
+
+.my-tasks__delete svg {
+  width: 20px;
+  height: 20px;
 }
 
 @keyframes note-fade {
@@ -2141,6 +2267,12 @@ body.no-scroll {
 
 .form p {
   margin: 0;
+}
+
+.form__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .field {

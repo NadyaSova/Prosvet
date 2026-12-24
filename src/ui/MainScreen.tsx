@@ -13,7 +13,9 @@ import { levelInfo, titleFor, totalXp } from '../logic/progression';
 import { viewStreak } from '../logic/streak';
 import { dayOf } from '../logic/time';
 import { isDistrictOpen } from '../logic/valley';
-import type { Boss, Pigeon, TaskTemplate } from '../model/types';
+import { nextMyTasks, onBoard, toBoardTask } from '../logic/my-tasks';
+import type { BoardTask, Boss, MyTask, Pigeon, TaskTemplate } from '../model/types';
+import { BoardTools } from './BoardTools';
 import { Progress, TaskCard } from './common';
 import { daysText, fireText, plural } from './format';
 import { PigeonArt } from './pigeon-art';
@@ -28,12 +30,15 @@ import { ValleyView } from './valley/ValleyView';
 interface Props {
   game: GameState;
   templates: readonly TaskTemplate[];
+  /** Пока есть свои задания, на доске только они. */
+  myTasks: readonly MyTask[];
   now: number;
   idlePhrase: string;
   news: StreakNews | null;
   onDismissNews: () => void;
-  onStart: (t: TaskTemplate) => void;
+  onStart: (t: BoardTask) => void;
   onReroll: () => void;
+  onDeleteMyTask: (id: string) => void;
   pickTiny: (skip?: string) => TaskTemplate | undefined;
   pigeonsInFlight: number;
   /** Голубь, который сегодня спрашивает «Компания ответила?». */
@@ -61,12 +66,14 @@ function newsText(news: StreakNews): string {
 export function MainScreen({
   game,
   templates,
+  myTasks,
   now,
   idlePhrase,
   news,
   onDismissNews,
   onStart,
   onReroll,
+  onDeleteMyTask,
   pickTiny,
   pigeonsInFlight,
   question,
@@ -94,12 +101,19 @@ export function MainScreen({
   const level = levelInfo(totalXp(player.xp));
   const streak = viewStreak(player.streak, today);
   const byId = new Map(templates.map((t) => [t.id, t]));
-  const board = game.board.taskIds.map((id) => byId.get(id)).filter((t) => t !== undefined);
-  const canReroll = rerollAvailable(game.board, now);
+  const own = myTasks.length > 0;
+  const board: BoardTask[] = own
+    ? onBoard(myTasks).map(toBoardTask)
+    : game.board.taskIds.map((id) => byId.get(id)).filter((t) => t !== undefined);
+  // Свои задания листаются сколько угодно, стандартные — раз в день.
+  const canReroll = own ? nextMyTasks(myTasks) !== myTasks : rerollAvailable(game.board, now);
+  let reroll: 'ready' | 'spent' | 'none' = canReroll ? 'ready' : 'spent';
+  if (board.length === 0 || (own && !canReroll)) reroll = 'none';
   const noteId = noteRoute(useRoute());
-  const note = noteId === null ? undefined : byId.get(noteId);
-  const openNote = (t: TaskTemplate) => go(`note/${encodeURIComponent(t.id)}`);
-  const rewardOf = (t: TaskTemplate) => previewReward(t, player, game.valley);
+  const myNote = myTasks.find((t) => t.id === noteId);
+  const note = myNote ? toBoardTask(myNote) : byId.get(noteId ?? '');
+  const openNote = (t: BoardTask) => go(`note/${encodeURIComponent(t.id)}`);
+  const rewardOf = (t: BoardTask) => (t.kind === 'open' ? undefined : previewReward(t, player, game.valley));
 
   return (
     <main class="screen home">
@@ -199,6 +213,8 @@ export function MainScreen({
         <Progress value={level.xpIntoLevel} max={level.xpForNext} />
       </button>
 
+      <SectionTiles bosses={bosses.filter((b) => b.status === 'active').length} pigeonsInFlight={pigeonsInFlight} coupons={coupons} />
+
       <section class="board" aria-label="Доска заданий">
         <div class="board__plank" ref={plankRef}>
           {board.length === 0 && <p class="board__empty">Все задания скрыты. Включи хотя бы несколько в настройках.</p>}
@@ -206,27 +222,8 @@ export function MainScreen({
             <TaskCard key={t.id} task={t} reward={rewardOf(t)} onOpen={() => openNote(t)} />
           ))}
           {board.length > 0 && <Ladybug plankRef={plankRef} notes={board.map((t) => t.id).join(' ')} />}
-          {/* Круглые кнопки внизу доски: своё задание и смена заданий. Если сегодня уже меняла, нажатие объясняет, почему нельзя. */}
-          <div class="board__tools">
-            <button type="button" class="board__knob" aria-label="Своё задание" onClick={() => go('custom')}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-                <path d="M12 5.5v13M5.5 12h13" />
-              </svg>
-            </button>
-            {board.length > 0 && (
-              <button
-                type="button"
-                class={`board__knob${canReroll ? '' : ' board__knob--spent'}`}
-                aria-label={canReroll ? 'Сменить задания' : 'Сменить задания можно завтра'}
-                onClick={() => (canReroll ? onReroll() : setRerollHint(true))}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1" />
-                  <path d="M17.8 3.6v3.6h-3.6M6.2 20.4v-3.6h3.6" />
-                </svg>
-              </button>
-            )}
-          </div>
+          {/* Если сегодня уже меняла, нажатие объясняет, почему нельзя. */}
+          <BoardTools myCount={myTasks.length} reroll={reroll} onReroll={() => (canReroll ? onReroll() : setRerollHint(true))} />
         </div>
 
         {/* «Ничего не хочется…» — бумажный ярлычок, засунутый под нижний край доски.
@@ -250,12 +247,18 @@ export function MainScreen({
             Ничего не хочется…
           </button>
         )}
-        {rerollHint && !canReroll && <p class="muted small board__hint">Сменить задания можно завтра.</p>}
+        {rerollHint && reroll === 'spent' && <p class="muted small board__hint">Сменить задания можно завтра.</p>}
       </section>
 
-      <SectionTiles bosses={bosses.filter((b) => b.status === 'active').length}pigeonsInFlight={pigeonsInFlight} coupons={coupons} />
-
-      {note && <TaskNote task={note} reward={rewardOf(note)} onStart={onStart} />}
+      {note && (
+        <TaskNote
+          task={note}
+          reward={rewardOf(note)}
+          onStart={onStart}
+          own={myNote !== undefined}
+          onDelete={() => onDeleteMyTask(note.id)}
+        />
+      )}
     </main>
   );
 }
